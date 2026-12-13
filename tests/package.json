@@ -1,0 +1,21 @@
+{
+  "name": "nyc-311-heat-complaints-tests",
+  "private": true,
+  "description": "Test-only tooling for the NYC 311 Heat Complaints static site. Nothing here ships to the browser.",
+  "type": "module",
+  "scripts": {
+    "test": "TZ=America/New_York vitest run",
+    "test:e2e": "playwright test",
+    "reconcile": "node scripts/reconcile.mjs",
+    "sri": "node scripts/sri.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.63.0",
+    "chart.js": "4.6.3",
+    "d3": "7.9.2",
+    "ignore": "4.0.6",
+    "jsdom": "31.2.0",
+    "vitest": "5.1.2"
+  }
+}
