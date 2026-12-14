@@ -4,12 +4,14 @@
 import { describe, it, expect } from "vitest";
 import { CHECKS } from "../support/checks.js";
 import { FINAL_CHECKS } from "../support/checks-final.js";
+import { RELEASE_CHECKS } from "../support/checks-release.js";
 import { BASELINE_DIR, PHASE2_DIR } from "../support/load-app.js";
 
 const VERSIONS = { "7358af8": BASELINE_DIR, phase2: PHASE2_DIR };
 const all = [
   ...CHECKS.map((c) => ({ ...c, mustFailOn: c.mustFailOn || ["7358af8"] })),
-  ...FINAL_CHECKS
+  ...FINAL_CHECKS,
+  ...RELEASE_CHECKS
 ];
 
 for (const [version, dir] of Object.entries(VERSIONS)) {

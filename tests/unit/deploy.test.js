@@ -19,18 +19,20 @@ const referenced = [...html.matchAll(/(?:href|src)="(?!https?:|#|mailto:)([^"]+)
 
 describe(".vercelignore", () => {
   it("deploys index.html and every local file it references", () => {
-    expect(referenced.sort()).toEqual(["script.js", "style.css"]);
+    expect(referenced.sort()).toEqual(["favicon.svg", "script.js", "style.css"]);
     for (const f of ["index.html", ...referenced]) expect(deployed, f).toContain(f);
   });
 
-  it("excludes tests, fixtures, CI configuration and the empty leftover page", () => {
-    const leaked = deployed.filter((f) => f.startsWith("tests/") || f.startsWith(".github/") || f === "index-old.html");
+  it("excludes tests, fixtures and CI configuration", () => {
+    const leaked = deployed.filter((f) => f.startsWith("tests/") || f.startsWith(".github/"));
     expect(leaked).toEqual([]);
     expect(repoFiles.some((f) => f.startsWith("tests/fixtures/"))).toBe(true); // the rule had something to exclude
   });
 
   it("deploys only the expected files", () => {
-    expect(deployed.sort()).toEqual([".vercelignore", "README.md", "index.html", "script.js", "style.css"]);
+    expect(deployed.sort()).toEqual([
+      ".vercelignore", "README.md", "favicon.svg", "index.html", "og-image.png", "script.js", "style.css"
+    ]);
   });
 
   it("negative control: without .vercelignore, test files would be deployed", () => {

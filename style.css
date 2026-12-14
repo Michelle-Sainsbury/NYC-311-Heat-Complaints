@@ -167,30 +167,62 @@ footer {
 .eyebrow {
   color: #60a5fa;
 }
-/* Michelle Sainsbury Consulting footer */
-
-.consulting-footer {
-  border-top: 1px solid #334155;
-  padding: 24px 0 18px;
-  margin-top: 24px;
-}
-
-.consulting-footer h2 {
-  color: #f3f4f6;
-  font-size: 1.2rem;
-  margin: 0 0 8px;
-}
-
-.consulting-footer p {
-  color: #cbd5e1;
+/* Michelle Sainsbury Consulting footer (moved from index.html; values unchanged). */
+#michelle-consulting-footer {
+  box-sizing: border-box;
+  display: block;
+  margin: 28px 0 0;
+  padding: 24px;
+  background: #111827;
+  border: 1px solid #475569;
+  border-radius: 12px;
+  color: #e5e7eb;
+  font-size: 14px;
   line-height: 1.6;
-  margin: 8px 0;
+  text-align: left;
 }
 
-footer>p {
-  color: #94a3b8;
-  font-size: 0.85rem;
-  line-height: 1.5;
+#michelle-consulting-footer .consulting-footer {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+#michelle-consulting-footer h2 {
+  display: block;
+  margin: 0 0 8px;
+  color: #ffffff;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+#michelle-consulting-footer p {
+  display: block;
+  margin: 0 0 12px;
+  color: #cbd5e1;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+#michelle-consulting-footer .source-note {
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid #334155;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+#michelle-consulting-footer .footer-cta {
+  display: inline-block;
+  margin: 8px 0 20px;
+  padding: 12px 20px;
+  background: #2563eb;
+  color: #ffffff;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
 }
 /* ------------------------------------------------------------------
    Phase 2 corrections (audit P1-2, P1-5, P1-6, P2-2, P2-7).
@@ -296,7 +328,8 @@ footer>p {
 }
 
 #zip-code[aria-invalid="true"] {
-  outline: 2px solid #fca5a5;
+  /* A red ring that leaves the outline free for the keyboard focus indicator. */
+  box-shadow: 0 0 0 2px #fca5a5;
 }
 
 /* Map fallback text sits on the black background: use the light text colour. */
@@ -403,4 +436,87 @@ footer>p {
   margin: 8px 0 0;
   color: #cbd5e1;
   font-size: 14px;
+}
+
+/* ------------------------------------------------------------------
+   Release corrections C, D and P3-3 (2026-12-13)
+   ------------------------------------------------------------------ */
+
+/* D: one consistent keyboard focus indicator in every browser.
+   #2563eb (the footer button blue) is >= 3:1 against black, white and the footer. */
+:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* P3-3: Download CSV and Copy link, styled as secondary actions beside Refresh. */
+.status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+
+.secondary-button {
+  padding: 10px 16px;
+  border: 2px solid #0b5c91;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0b5c91;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.secondary-button:hover {
+  background: #eef6fb;
+}
+
+.secondary-button:disabled {
+  border-color: #98a2b3;
+  color: #667085;
+  cursor: not-allowed;
+}
+
+/* C: touch-friendly filters on small screens; the desktop layout is unchanged. */
+@media (max-width: 700px) {
+  .filter-card label {
+    display: block;
+    margin: 12px 0 6px;
+  }
+
+  .filter-card select,
+  .filter-card input,
+  .filter-card button {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px; /* 16px stops iOS Safari zooming into the field */
+  }
+
+  .filter-card button {
+    margin-top: 16px;
+  }
+
+  .status-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .status-actions button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .data-table-details summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  #michelle-consulting-footer .footer-cta {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
 }

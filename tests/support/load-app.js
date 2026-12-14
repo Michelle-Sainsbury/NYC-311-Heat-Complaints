@@ -14,7 +14,7 @@ export const PHASE2_DIR = new URL("../fixtures/phase2-candidate/", import.meta.u
 // 2026-12-12 6:00 PM in New York (tests run with TZ=America/New_York).
 export const FIXED_NOW = new Date("2026-12-12T18:00:00-05:00").getTime();
 
-export async function loadApp({ dir = APP_DIR, fetchImpl, now = FIXED_NOW, before } = {}) {
+export async function loadApp({ dir = APP_DIR, fetchImpl, now = FIXED_NOW, before, url = "https://nyc-311-heat-complaints.test/" } = {}) {
   const read = (name) => readFileSync(new URL(name, dir), "utf8");
   // Inline the stylesheet so computed styles (display, colour) behave as in a browser.
   const html = read("index.html")
@@ -24,7 +24,7 @@ export async function loadApp({ dir = APP_DIR, fetchImpl, now = FIXED_NOW, befor
   const dom = new JSDOM(html, {
     runScripts: "outside-only",
     pretendToBeVisual: true,
-    url: "https://nyc-311-heat-complaints.test/"
+    url
   });
   const { window } = dom;
   const charts = [];

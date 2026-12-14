@@ -22,14 +22,18 @@ Data is requested from the NYC Open Data API when the page loads, when filters a
 - A Key Insight sentence written from the live results
 - A data-status panel showing the requested period, the latest record available, the last refresh time, and the selection the figures belong to
 - Data tables for the map and the chart, so every figure is available as text
+- **Download CSV** of the figures on screen, with the selection, period and source on every row
+- **Copy link** to share the current filters. The page address also updates, for example `?zip=10463&type=heat`
 - Clear loading, empty-result, invalid-input and error messages
-- Responsive dark-theme interface
+- Responsive dark-theme interface with touch-friendly controls on phones
 
 ## How to Use
 
 1. Select a borough to see its total on the map, or enter a 5-digit ZIP code for a local breakdown.
 2. Choose a complaint type.
 3. Select **Apply Filters**, or press Enter in the ZIP code field.
+
+**Sharing and exporting.** **Copy link** copies an address that opens the page with the same filters. Links use `borough` (for example `BRONX`), `zip` (5 digits) and `type` (`heat`, `hot-water` or `both`). Settings in a link that aren't valid are ignored, and the status line says so. **Download CSV** saves the figures currently shown: borough totals, or a ZIP total and its categories. Each row records the filters, the requested period, the latest record available, when the data was retrieved, and the source.
 
 The **Showing results for** field always names the selection the figures belong to. If an entry can't be applied (for example, a ZIP code that isn't 5 digits), the earlier results are marked **Not updated** and the map or chart is dimmed. The status line then says they are still for the last applied selection.
 
@@ -96,16 +100,21 @@ The data-status panel separates three dates and times:
 - **Visitor's date.** The period ends on the visitor's local date, which can differ from New York's near midnight.
 - **Live service.** If NYC Open Data is slow or unavailable, the page shows an error and no figures until data loads.
 
+## Privacy
+
+The page sets no cookies and uses no analytics or tracking. To load the libraries and the data, your browser contacts jsDelivr (cdn.jsdelivr.net) and NYC Open Data (data.cityofnewyork.us). Like any website, these services receive your IP address and browser details. Filter choices are kept only in the page address; nothing is stored on a server.
+
 ## Accessibility
 
 The December 2026 changes added these accessibility features:
 
 - Every figure on the map and chart is also available in a captioned data table.
 - The map and chart have text descriptions that list their figures.
-- All controls can be used with the keyboard, and Enter applies the filters.
+- All controls can be used with the keyboard, and Enter applies the filters. Keyboard focus is shown by a 3 px blue outline in every browser.
+- On phones, filter labels sit above full-width controls at least 44 px tall, and the ZIP field uses 16 px text so iPhone Safari does not zoom in.
 - Loading and completion are announced once through a single status message. Errors are announced once as an alert. Invalid ZIP input is described on the field itself.
 
-**What has been checked, and what has not.** An automated axe-core scan (WCAG 2.0, 2.1 and 2.2 Level A and AA rules) reported no violations in the borough map view and the ZIP chart view. Automated browser tests check keyboard tab order, Enter-to-apply, and that focus indicators are rendered. Text contrast was measured for the page's main text and all new or changed text. Automated tools catch only some accessibility problems. The app has **not** had a manual audit, testing with screen readers such as VoiceOver or NVDA, or testing on Safari, Firefox or physical mobile devices. It is not certified as WCAG-conformant.
+**What has been checked, and what has not.** An automated axe-core scan (WCAG 2.0, 2.1 and 2.2 Level A and AA rules) reported no violations in the borough map view and the ZIP chart view. Automated browser tests in Chromium, Firefox and WebKit check keyboard tab order, Enter-to-apply, the focus outline, 44 px controls on phones, reflow at 320 px, 200% zoom, reduced motion and, in Chromium and Firefox, forced-colours (high-contrast) mode. Lighthouse runs in CI. Text contrast was measured for the page's main text and all new or changed text. Automated tools catch only some accessibility problems. The app has **not** had a manual audit, testing with screen readers such as VoiceOver or NVDA, or testing on Safari, Firefox or physical mobile devices. It is not certified as WCAG-conformant.
 
 ## Testing
 
@@ -118,12 +127,14 @@ npm test                               # unit, regression, negative-control, dat
 npx playwright install chromium        # once
 npm run test:e2e -- e2e/app.spec.js    # browser tests: layouts, states, SRI, accessibility, keyboard
 npm run reconcile                      # compares the app with live NYC Open Data (needs network)
+npm run lighthouse                     # Lighthouse reports in lighthouse-results/ (needs network)
 ```
 
 - **Regression and negative-control tests** run the shipped `index.html`, `style.css` and `script.js` against real API responses captured on 2026-12-12, plus synthetic records for edge cases. Each check must pass on the current code and fail on the earlier version that had the defect.
 - **Data tests** compare every borough, ZIP and complaint-type figure with totals computed directly from the source rows.
-- **Browser tests** check mobile (375 px), tablet (768 px) and desktop (1280 px) layouts, loading and error states, library integrity, an automated axe scan (WCAG 2.2 A/AA rules), and keyboard order.
-- **GitHub Actions** runs the unit and browser suites on every push and pull request.
+- **Browser tests** check mobile (375 px), tablet (768 px) and desktop (1280 px) layouts, loading and error states, library integrity, an automated axe scan (WCAG 2.2 A/AA rules), keyboard order and focus, share links and CSV download. They run in Chromium, Firefox and WebKit (Safari's engine). WebKit on Linux is close to Safari but is not Safari on a Mac or iPhone.
+- **Lighthouse** (accessibility, best practices, SEO, performance) runs in CI against the site with live data. Scores are indicative, not a conformance claim.
+- **GitHub Actions** runs everything once per pull-request update, and again on `main` after a merge.
 
 ## Technologies
 
@@ -140,7 +151,9 @@ npm run reconcile                      # compares the app with live NYC Open Dat
 - `script.js`: API requests, filtering, map and chart rendering, status and error handling
 - `tests/`: automated tests and fixtures (not deployed)
 - `.github/workflows/tests.yml`: continuous integration (not deployed)
-- `.vercelignore`: keeps tests, CI files and the empty `index-old.html` off the public site
+- `favicon.svg`, `og-image.png`: browser icon and social-preview image (the image shows no figures, so it never goes out of date)
+- `.vercelignore`: keeps tests, CI files and `.mailmap` off the public site
+- `.mailmap`: shows one author name in Git history tools (history itself is unchanged)
 
 ## Development and Verification
 

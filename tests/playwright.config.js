@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 
 const chromePath = process.env.CHROME_PATH; // optional: use an installed Chrome instead of Playwright's
 
@@ -9,9 +9,13 @@ export default defineConfig({
   reporter: [["list"]],
   use: {
     timezoneId: "America/New_York",
-    locale: "en-US",
-    launchOptions: chromePath ? { executablePath: chromePath } : {}
+    locale: "en-US"
   },
+  projects: [
+    { name: "chromium", use: { browserName: "chromium", launchOptions: chromePath ? { executablePath: chromePath } : {} } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } }
+  ],
   webServer: [
     { command: "node scripts/serve.mjs .. 4173", port: 4173, reuseExistingServer: true },
     { command: "node scripts/serve.mjs fixtures/baseline-7358af8 4174", port: 4174, reuseExistingServer: true },

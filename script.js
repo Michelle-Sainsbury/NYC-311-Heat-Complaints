@@ -58,6 +58,8 @@ const lastRefreshed = document.getElementById("last-refreshed");
 const appliedSelection = document.getElementById("applied-selection");
 const populationNote = document.getElementById("population-note");
 const refreshButton = document.getElementById("refresh-button");
+const downloadCsvButton = document.getElementById("download-csv");
+const copyLinkButton = document.getElementById("copy-link");
 const insightText = document.querySelector(".insight");
 const mapContainer = document.getElementById("borough-map");
 const mapTitle = document.getElementById("map-title");
@@ -83,6 +85,10 @@ const zipTableCaption = document.getElementById("zip-table-caption");
 let complaintsChart = null;
 let boroughGeoPromise = null;
 let latestRequestId = 0;
+// The last successfully applied selection and its figures (for CSV export and share links).
+let lastResult = null;
+// Set when a shared link contained settings that could not be used.
+let linkNotice = "";
 
 function formatNumber(number) {
   return new Intl.NumberFormat("en-US").format(number);
@@ -119,6 +125,109 @@ function describeSelection(selectedBorough, selectedZip, selectedComplaint) {
     complaintSelectionLabels[selectedComplaint] || complaintSelectionLabels.all
   ].filter(Boolean);
   return parts.join(" · ");
+}
+
+/* ------------------------------------------------------------------
+   Shareable filter links and CSV export (audit P3-3)
+   ------------------------------------------------------------------ */
+
+/** Applies ?borough=&zip=&type= from a shared link; returns the names of settings ignored. */
+function applyLinkParams() {
+  const params = new URLSearchParams(window.location.search);
+  const ignored = [];
+  const borough = (params.get("borough") || "").toUpperCase();
+  const zip = (params.get("zip") || "").trim();
+  const type = params.get("type") || "";
+
+  if (borough) {
+    if (boroughOrder.includes(borough)) boroughSelect.value = borough;
+    else ignored.push("borough");
+  }
+  if (zip) {
+    if (/^\d{5}$/.test(zip)) zipCodeInput.value = zip;
+    else ignored.push("ZIP code");
+  }
+  if (type) {
+    if (type in complaintLabels) complaintFilter.value = type;
+    else ignored.push("complaint type");
+  }
+
+  return ignored;
+}
+
+/** Address of this page with the given selection, e.g. ?zip=10463&type=heat. */
+function shareableUrl(selectedBorough, selectedZip, selectedComplaint) {
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.hash = "";
+  if (selectedBorough) url.searchParams.set("borough", selectedBorough);
+  if (selectedZip) url.searchParams.set("zip", selectedZip);
+  if (selectedComplaint && selectedComplaint !== "all") url.searchParams.set("type", selectedComplaint);
+  return url.toString();
+}
+
+function updateActionButtons(isBusy = false) {
+  downloadCsvButton.disabled = isBusy || !lastResult || lastResult.rows.length === 0;
+  copyLinkButton.disabled = isBusy || !lastResult;
+}
+
+function csvCell(value) {
+  const text = String(value ?? "");
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** CSV of the figures on screen, one row per figure, with the selection on every row. */
+function buildCsv(result) {
+  const header = [
+    "view", "category", "complaints", "complaint_type", "borough_filter", "zip_filter",
+    "period_start", "period_end", "latest_record_available", "retrieved_at", "source"
+  ];
+  const selection = [
+    complaintSelectionLabels[result.complaint] || complaintSelectionLabels.all,
+    result.borough ? formatBoroughName(result.borough) : "All boroughs",
+    result.zip,
+    START_DATE.slice(0, 10),
+    END_DATE.slice(0, 10),
+    result.latestRecord ? result.latestRecord.slice(0, 10) : "",
+    result.retrievedAt,
+    "NYC Open Data, 311 Service Requests from 2020 to Present (erm2-nwe9)"
+  ];
+  const lines = [header, ...result.rows.map((row) => [row.view, row.label, row.count, ...selection])];
+  return lines.map((line) => line.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
+function csvFileName(result) {
+  const scope = result.zip ? `zip-${result.zip}` :
+    result.borough ? result.borough.toLowerCase().replace(/\s+/g, "-") : "all-boroughs";
+  return `nyc311-heat-hot-water_${scope}_${result.complaint}_${END_DATE.slice(0, 10)}.csv`;
+}
+
+function downloadCsv() {
+  if (!lastResult || lastResult.rows.length === 0) return;
+
+  const fileName = csvFileName(lastResult);
+  const blob = new Blob([buildCsv(lastResult)], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+  statusMessage.textContent = `Downloaded ${fileName}.`;
+}
+
+async function copyShareLink() {
+  if (!lastResult) return;
+  const link = shareableUrl(lastResult.borough, lastResult.zip, lastResult.complaint);
+
+  try {
+    await navigator.clipboard.writeText(link);
+    statusMessage.textContent = "Link copied. It opens this page with the same filters.";
+  } catch (error) {
+    statusMessage.textContent = `Copy this link to share the same filters: ${link}`;
+  }
 }
 
 /** Marks (or unmarks) the shown results as not matching the filter input. */
@@ -277,6 +386,7 @@ function setBusy(isBusy) {
   chartCard.setAttribute("aria-busy", String(isBusy));
   applyFiltersButton.disabled = isBusy;
   refreshButton.disabled = isBusy;
+  updateActionButtons(isBusy);
 }
 
 function showError(message) {
@@ -356,7 +466,7 @@ function describeEmptySelection(selectedBorough, selectedZip, label) {
   return `No ${label} complaints were found for the requested period.`;
 }
 
-async function renderBoroughMap(chartData, geoDataPromise, selectedComplaintLabel = "heat and hot water", selectedZip = "") {
+async function renderBoroughMap(chartData, geoDataPromise, selectedComplaintLabel = "heat and hot water") {
   try {
     const boroughGeoData = await geoDataPromise;
  mapContainer.innerHTML = "";
@@ -406,11 +516,7 @@ async function renderBoroughMap(chartData, geoDataPromise, selectedComplaintLabe
       "STATEN ISLAND": "#d84343"
     };
 
-    const selectedBorough =
-      boroughSelect.value ||
-      (selectedZip ?
-        chartData.find((item) => Number(item.count) > 0)?.borough || "" :
-        "");
+    const selectedBorough = boroughSelect.value;
 
     const getBoroughName = (feature) =>
       (
@@ -486,11 +592,7 @@ async function renderBoroughMap(chartData, geoDataPromise, selectedComplaintLabe
 
   return formatNumber(complaintCounts[borough] || 0);
 });
-    if (selectedZip) {
-      mapTitle.textContent = `Complaints — ZIP ${selectedZip}`;
-      mapSubtitle.textContent =
-        "Complaint total shown within the ZIP code's borough.";
-    } else if (boroughSelect.value) {
+    if (boroughSelect.value) {
       mapTitle.textContent =
         `${formatBoroughName(boroughSelect.value)} Complaints`;
       mapSubtitle.textContent =
@@ -523,6 +625,17 @@ function renderBoroughTable(chartData, selectedComplaintLabel) {
     boroughTableBody,
     chartData.map((item) => ({ label: formatBoroughName(item.borough), count: item.count }))
   );
+}
+
+/** Remembers the applied selection's figures and puts the selection in the address bar. */
+function recordResult(borough, zip, complaint, latestRecord, rows) {
+  lastResult = { borough, zip, complaint, latestRecord, rows, retrievedAt: new Date().toISOString() };
+
+  try {
+    window.history.replaceState(null, "", shareableUrl(borough, zip, complaint));
+  } catch (error) {
+    // Some embedded or file:// contexts block history changes; sharing still works via Copy link.
+  }
 }
 
 async function loadComplaintData() {
@@ -619,6 +732,7 @@ async function loadComplaintData() {
       );
       statusMessage.textContent = emptyMessage;
       insightText.textContent = "No complaint data is available for this selection.";
+      recordResult(selectedBoroughForLoad, selectedZipForLoad, selectedComplaintForLoad, latestRecord, []);
       clearResults("No complaint figures to show for this selection.");
       return;
     }
@@ -671,6 +785,11 @@ async function loadComplaintData() {
     }
 
     if (selectedZipForLoad) {
+      recordResult(selectedBoroughForLoad, selectedZipForLoad, selectedComplaintForLoad, latestRecord, [
+        { view: "ZIP total", label: `ZIP ${selectedZipForLoad}`, count: selectionTotal },
+        ...buildZipBreakdown(selectedComplaintForLoad, selectionTotal, breakdownRows)
+          .map((item) => ({ view: "ZIP category", label: item.label, count: item.count }))
+      ]);
       renderZipChart(
         selectedZipForLoad,
         selectedComplaintForLoad,
@@ -678,6 +797,11 @@ async function loadComplaintData() {
         breakdownRows
       );
     } else {
+      recordResult(selectedBoroughForLoad, selectedZipForLoad, selectedComplaintForLoad, latestRecord, [
+        ...chartData.map((item) => ({ view: "Borough", label: formatBoroughName(item.borough), count: item.count })),
+        ...(outsideBoroughs > 0 ?
+          [{ view: "Not in borough totals", label: "Borough unspecified", count: outsideBoroughs }] : [])
+      ]);
       renderBoroughTable(chartData, selectedComplaintLabel);
       populationNote.hidden = outsideBoroughs === 0;
       populationNote.textContent = outsideBoroughs === 0 ? "" :
@@ -694,7 +818,8 @@ async function loadComplaintData() {
       }
     }
 
-    statusMessage.textContent = "Live data loaded successfully.";
+    statusMessage.textContent = "Live data loaded successfully." + (linkNotice ? ` ${linkNotice}` : "");
+    linkNotice = "";
   } catch (error) {
     if (requestId !== latestRequestId) return;
     console.error(error);
@@ -703,6 +828,7 @@ async function loadComplaintData() {
     showError(describeError(error));
     statusMessage.textContent = "";
     appliedSelection.textContent = "No results (live data could not be loaded)";
+    lastResult = null;
     insightText.textContent =
       "Live NYC 311 data could not be loaded, so no complaint figures are shown.";
     dataThrough.textContent = "Unavailable";
@@ -841,91 +967,9 @@ function renderZipChart(
   });
 }
 
-// Not currently called (audit P2-6, not in this round's scope); kept unchanged.
-function renderChart(chartData, highestBorough) {
-  const labels = chartData.map((item) =>
-    formatBoroughName(item.borough)
-  );
-
-  const values = chartData.map((item) => item.count);
-
-  const barColors = chartData.map((item) =>
-    item.borough === highestBorough
-      ? "#d97706"
-      : "#3b82a0"
-  );
-
-  if (complaintsChart) {
-    complaintsChart.destroy();
-  }
-
-  complaintsChart = new Chart(chartCanvas, {
-    type: "bar",
-
-    data: {
-      labels,
-
-      datasets: [
-        {
-          label: "Heat and hot water complaints",
-          data: values,
-          backgroundColor: barColors,
-          borderRadius: 7,
-          borderSkipped: false
-        }
-      ]
-    },
-
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-
-      plugins: {
-        legend: {
-          display: false
-        },
-
-        tooltip: {
-          callbacks: {
-            label(context) {
-              return `${formatNumber(context.raw)} complaints`;
-            }
-          }
-        }
-      },
-
-      scales: {
-        x: {
-          title: {
-            display: true,
-            text: "NYC Borough"
-          },
-
-          grid: {
-            display: false
-          }
-        },
-
-        y: {
-          beginAtZero: true,
-
-          title: {
-            display: true,
-            text: "Number of Complaints"
-          },
-
-          ticks: {
-            callback(value) {
-              return formatNumber(value);
-            }
-          }
-        }
-      }
-    }
-  });
-}
-
 refreshButton.addEventListener("click", loadComplaintData);
+downloadCsvButton.addEventListener("click", downloadCsv);
+copyLinkButton.addEventListener("click", copyShareLink);
 
 // Apply Filters is a submit button, so Enter in the ZIP field applies the filters too.
 filterForm.addEventListener("submit", (event) => {
@@ -938,5 +982,12 @@ zipCodeInput.addEventListener("input", () => {
     clearZipError();
   }
 });
+
+const ignoredLinkSettings = applyLinkParams();
+if (ignoredLinkSettings.length) {
+  linkNotice = ignoredLinkSettings.length === 1 ?
+    `This link's ${ignoredLinkSettings[0]} setting was not valid, so it was ignored.` :
+    `This link's ${ignoredLinkSettings.join(" and ")} settings were not valid, so they were ignored.`;
+}
 
 loadComplaintData();

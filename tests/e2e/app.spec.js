@@ -1,5 +1,6 @@
 // Browser tests of the corrected app in real Chrome/Chromium.
 import { test, expect } from "@playwright/test";
+import { readFileSync, mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { APP, routes, fixClock, waitIdle } from "./support.js";
 
@@ -130,19 +131,21 @@ test.describe("accessibility", () => {
     await page.goto(APP);
     await waitIdle(page);
     const order = [];
-    for (let i = 0; i < 9; i += 1) {
+    for (let i = 0; i < 11; i += 1) {
       await page.keyboard.press("Tab");
       order.push(await page.evaluate(() => {
         const a = document.activeElement;
         return a.id || a.tagName.toLowerCase() + ":" + a.textContent.trim().slice(0, 30);
       }));
     }
-    expect(order.slice(0, 7)).toEqual([
+    expect(order.slice(0, 9)).toEqual([
       "borough-select",
       "zip-code",
       "complaint-filter",
       "apply-filters",
       "refresh-button",
+      "download-csv",
+      "copy-link",
       "summary:View borough totals as a table",
       "a:Request a Custom Analysis"
     ]);
@@ -170,4 +173,121 @@ test.describe("accessibility", () => {
     }
     expect(results.every((r) => !/:none:/.test(r)), results.join(", ")).toBe(true);
   });
+});
+
+// ---- Release corrections C, D and P3-3, and the extra automated checks -------------
+
+const CONTROLS = ["#borough-select", "#zip-code", "#complaint-filter", "#apply-filters", "#refresh-button", "#download-csv", "#copy-link"];
+
+test("C: at 375px every control is at least 44px tall, labels sit above controls, inputs use 16px text", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await routes(page);
+  await page.goto(APP);
+  await waitIdle(page);
+  for (const sel of [...CONTROLS, ".data-table-details summary"]) {
+    const box = await page.locator(sel).first().boundingBox();
+    expect(box.height, `${sel} height`).toBeGreaterThanOrEqual(44);
+  }
+  const fontSize = await page.locator("#zip-code").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(fontSize).toBeGreaterThanOrEqual(16);
+  const label = await page.locator('label[for="zip-code"]').boundingBox();
+  const input = await page.locator("#zip-code").boundingBox();
+  expect(label.y + label.height).toBeLessThanOrEqual(input.y + 1);
+});
+
+test("C: desktop filter layout is unchanged (controls stay on one line at 1280px)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await routes(page);
+  await page.goto(APP);
+  await waitIdle(page);
+  const ys = await Promise.all(["#borough-select", "#zip-code", "#complaint-filter"].map((s) => page.locator(s).boundingBox().then((b) => Math.round(b.y))));
+  expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(4);
+});
+
+test("D: keyboard focus shows a 3px outline on every control (screenshots saved)", async ({ page, browserName }) => {
+  await routes(page);
+  await page.goto(APP);
+  await waitIdle(page);
+  mkdirSync("test-results/focus", { recursive: true });
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  const seen = {};
+  for (let i = 0; i < 12 && Object.keys(seen).length < CONTROLS.length; i += 1) {
+    await page.keyboard.press("Tab");
+    const info = await page.evaluate(() => {
+      const a = document.activeElement;
+      const s = getComputedStyle(a);
+      return { id: a.id, style: s.outlineStyle, width: parseFloat(s.outlineWidth) };
+    });
+    if (CONTROLS.includes(`#${info.id}`) && !seen[info.id]) {
+      seen[info.id] = info;
+      await page.locator(`#${info.id}`).screenshot({ path: `test-results/focus/${browserName}-${info.id}.png`, animations: "disabled" }).catch(() => {});
+    }
+  }
+  for (const sel of CONTROLS) {
+    const info = seen[sel.slice(1)];
+    expect(info, `${sel} reached by Tab`).toBeTruthy();
+    expect(info.style, `${sel} outline style`).not.toBe("none");
+    expect(info.width, `${sel} outline width`).toBeGreaterThanOrEqual(3);
+  }
+});
+
+test("Reflow: no horizontal scrolling at 320px wide (WCAG 1.4.10)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await routes(page);
+  await page.goto(APP);
+  await waitIdle(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("Zoom: at 200% (640px CSS viewport) content fits and controls stay usable (WCAG 1.4.4)", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 450 });
+  await routes(page);
+  await page.goto(APP);
+  await waitIdle(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  for (const sel of CONTROLS) await expect(page.locator(sel)).toBeVisible();
+});
+
+test("Reduced motion: the loading spinner does not animate", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const ctl = await routes(page, "hold");
+  await page.goto(APP);
+  await expect(page.locator(".status-card")).toHaveAttribute("data-loading", "true");
+  const anim = await page.locator("#status").evaluate((el) => getComputedStyle(el, "::before").animationName);
+  expect(anim).toBe("none");
+  ctl.release();
+});
+
+test("Forced colours (Windows high contrast): content, controls and focus remain visible", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit does not support forced-colors emulation");
+  await page.emulateMedia({ forcedColors: "active" });
+  await routes(page);
+  await page.goto(APP);
+  await waitIdle(page);
+  await expect(page.locator(".insight")).toContainText("93,289");
+  for (const sel of CONTROLS) await expect(page.locator(sel)).toBeVisible();
+  await page.focus("#apply-filters");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  const outline = await page.locator("#apply-filters").evaluate((el) => getComputedStyle(el).outlineStyle);
+  expect(outline).not.toBe("none");
+});
+
+test("P3-3: a shared link opens with its filters, and Download CSV saves the figures shown", async ({ page }) => {
+  await routes(page);
+  await page.goto(`${APP}?zip=10463`);
+  await waitIdle(page);
+  await expect(page.locator(".insight")).toContainText("ZIP code 10463 recorded 4,044");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click("#download-csv")]);
+  expect(download.suggestedFilename()).toBe("nyc311-heat-hot-water_zip-10463_all_2026-12-12.csv".replace("2026-12-12", await page.evaluate(() => {
+    const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })));
+  const csv = readFileSync(await download.path(), "utf8");
+  expect(csv).toMatch(/^view,category,complaints,/);
+  expect(csv).toMatch(/\r\nZIP total,ZIP 10463,4044,/);
+  await page.fill("#zip-code", "");
+  await page.selectOption("#borough-select", "QUEENS");
+  await page.click("#apply-filters");
+  await waitIdle(page);
+  expect(new URL(page.url()).search).toBe("?borough=QUEENS");
 });

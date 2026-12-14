@@ -92,3 +92,33 @@ describe("README disclosures (approved wording)", () => {
     expect(readme).toMatch(/axe-core/);
   });
 });
+
+describe("P3-1 page metadata and social preview", () => {
+  const page = html("../../");
+  const meta = (attr, name) => (page.match(new RegExp(`<meta\\s+${attr}="${name}"\\s+content="([^"]+)"`)) || [])[1];
+
+  it("has a meta description and an SVG favicon that exists", () => {
+    expect(page).toMatch(/<meta\s+name="description"\s+content="Live NYC 311 heat and hot water complaints/);
+    expect(page).toContain('<link rel="icon" href="favicon.svg" type="image/svg+xml">');
+    expect(readFileSync(new URL("../../favicon.svg", import.meta.url), "utf8")).toMatch(/^<svg[\s\S]*<\/svg>\s*$/);
+  });
+
+  it("has Open Graph tags pointing at a 1200x630 PNG in the repository", () => {
+    expect(meta("property", "og:image")).toBe("https://nyc-311-heat-complaints.vercel.app/og-image.png");
+    expect(meta("property", "og:title")).toBe("NYC 311 Heat & Hot Water Complaints");
+    expect(meta("name", "twitter:card")).toBe("summary_large_image");
+    const png = readFileSync(new URL("../../og-image.png", import.meta.url));
+    expect(png.subarray(1, 4).toString()).toBe("PNG");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+    expect(png.length).toBeLessThan(300 * 1024);
+  });
+});
+
+describe("CI workflow", () => {
+  const wf = readFileSync(new URL("../../.github/workflows/tests.yml", import.meta.url), "utf8");
+  it("runs once per pull-request update: push only on main, plus concurrency cancellation", () => {
+    expect(wf).toMatch(/push:\s*\n\s*branches:\s*\[main\]/);
+    expect(wf).toMatch(/pull_request:/);
+    expect(wf).toMatch(/cancel-in-progress:\s*true/);
+  });
+});
