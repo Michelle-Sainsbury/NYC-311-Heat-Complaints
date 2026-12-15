@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>NYC 311 Heat Complaints</title>
+  <rect width="64" height="64" rx="12" fill="#000000"/>
+  <!-- Thermometer in the map's Bronx orange -->
+  <rect x="26" y="8" width="12" height="34" rx="6" fill="#ffffff"/>
+  <rect x="29" y="18" width="6" height="26" rx="3" fill="#e57a00"/>
+  <circle cx="32" cy="46" r="10" fill="#ffffff"/>
+  <circle cx="32" cy="46" r="7" fill="#e57a00"/>
+</svg>

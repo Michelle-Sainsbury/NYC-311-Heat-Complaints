@@ -1,0 +1,103 @@
+name: Tests
+
+# One run per pull-request update, plus a re-check of main after each merge.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - name: Install test tooling
+        run: npm ci
+
+      - name: Unit, regression, negative-control and data tests
+        run: npm test
+
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests (layouts, states, SRI, accessibility, keyboard)
+        run: npx playwright test e2e/app.spec.js --project=chromium
+
+  cross-browser:
+    # Firefox and WebKit (Safari's engine). Engines differ from desktop Safari and
+    # real devices; see tests/README.md for what this does and does not cover.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - run: npm ci
+
+      - name: Install ${{ matrix.browser }}
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Browser tests in ${{ matrix.browser }}
+        run: npx playwright test e2e/app.spec.js --project=${{ matrix.browser }}
+
+      - name: Focus screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: focus-${{ matrix.browser }}
+          path: tests/test-results/focus/
+          if-no-files-found: ignore
+
+  lighthouse:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - run: npm ci
+
+      - name: Lighthouse (live NYC Open Data, desktop and mobile)
+        run: npm run lighthouse
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse
+          path: tests/lighthouse-results/

@@ -1,0 +1,12 @@
+# Files Vercel should not upload or serve. The website itself is index.html,
+# script.js, style.css, favicon.svg and og-image.png; everything below is
+# development-only.
+
+# Automated tests, fixtures, captured data and test tooling
+tests/
+
+# Continuous-integration configuration
+.github/
+
+# Git author-name mapping (repository tooling only)
+.mailmap

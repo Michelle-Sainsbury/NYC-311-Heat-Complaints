@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;width:1200px;height:630px;background:#000;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
+.wrap{position:relative;width:1200px;height:630px}
+.text{position:absolute;left:72px;top:96px;width:560px}
+.eyebrow{color:#60a5fa;font-size:22px;font-weight:700;letter-spacing:3px}
+h1{color:#f3f4f6;font-size:64px;line-height:1.08;margin:18px 0 22px}
+.sub{color:#cbd5e1;font-size:26px;line-height:1.4;margin:0}
+.brand{position:absolute;left:72px;bottom:56px;color:#ffffff;font-size:22px;font-weight:700}
+.brand span{display:block;color:#94a3b8;font-weight:400;font-size:18px;margin-top:6px}
+#map{position:absolute;right:40px;top:40px;width:520px;height:550px}
+</style></head><body><div class="wrap">
+<div class="text"><div class="eyebrow">NYC HOUSING DATA</div>
+<h1>NYC 311 Heat &amp; Hot Water Complaints</h1>
+<p class="sub">Live borough and ZIP code analysis from NYC Open Data</p></div>
+<div class="brand">Michelle Sainsbury Consulting<span>Housing • Human Services • Data • AI</span></div>
+<svg id="map" viewBox="0 0 520 550"></svg></div>
+<script src="d3.min.js"></script>
+<script>
+fetch('geo.json').then(r=>r.json()).then(geo=>{
+ const colors={BRONX:"#e57a00",BROOKLYN:"#2474d8",MANHATTAN:"#63a944",QUEENS:"#7942c6","STATEN ISLAND":"#d84343"};
+ const p=d3.geoMercator().fitExtent([[10,10],[510,540]],geo); const path=d3.geoPath(p);
+ d3.select('#map').selectAll('path').data(geo.features).join('path').attr('d',path)
+  .attr('fill',f=>colors[(f.properties.boroname||f.properties.BoroName||'').toUpperCase()]||'#777')
+  .attr('stroke','#fff').attr('stroke-width',2);
+ document.body.dataset.ready='1';});
+</script></body></html>

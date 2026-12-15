@@ -1,0 +1,374 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background: #000000;
+  color: #1f2933;
+}
+
+.container {
+  width: min(1100px, 92%);
+  margin: 40px auto;
+}
+
+.page-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: #1f5d8f;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  color: #0b3d66;
+  font-size: clamp(30px, 5vw, 48px);
+  line-height: 1.15;
+}
+
+.context {
+  max-width: 760px;
+  margin: 18px auto 0;
+  color: #4b5563;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.insight-card,
+.chart-card {
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(31, 41, 51, 0.1);
+}
+
+.insight-card {
+  margin-bottom: 24px;
+  padding: 24px;
+  border-left: 7px solid #d97706;
+}
+
+.insight-card h2,
+.chart-card h2 {
+  margin-top: 0;
+  color: #0b3d66;
+}
+
+.insight {
+  margin-bottom: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.chart-card {
+  padding: 24px;
+}
+
+.chart-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 16px;
+}
+
+.chart-heading h2 {
+  margin-bottom: 6px;
+}
+
+#date-range {
+  margin: 0;
+  color: #667085;
+}
+
+#refresh-button {
+  padding: 12px 18px;
+  border: none;
+  border-radius: 10px;
+  background: #0b5c91;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#refresh-button:hover {
+  background: #08466e;
+}
+
+#refresh-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+#status {
+  min-height: 24px;
+  margin: 10px 0 16px;
+  color: #475467;
+  font-weight: 700;
+}
+
+.chart-wrapper {
+  position: relative;
+  width: 100%;
+  min-height: 440px;
+}
+
+footer {
+  margin-top: 24px;
+  padding: 24px;
+  background: #111827;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  color: #e5e7eb;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+@media (max-width: 700px) {
+  .container {
+    margin: 22px auto;
+  }
+  
+  .chart-heading {
+    flex-direction: column;
+  }
+  
+  #refresh-button {
+    width: 100%;
+  }
+  
+  .chart-wrapper {
+    min-height: 360px;
+  }
+}
+/* Dark background text adjustments */
+.page-header h1,
+.context,
+.audience,
+.instructions,
+.filter-card,
+.map-heading h2,
+.map-heading p {
+  color: #f3f4f6;
+}
+
+.eyebrow {
+  color: #60a5fa;
+}
+/* Michelle Sainsbury Consulting footer */
+
+.consulting-footer {
+  border-top: 1px solid #334155;
+  padding: 24px 0 18px;
+  margin-top: 24px;
+}
+
+.consulting-footer h2 {
+  color: #f3f4f6;
+  font-size: 1.2rem;
+  margin: 0 0 8px;
+}
+
+.consulting-footer p {
+  color: #cbd5e1;
+  line-height: 1.6;
+  margin: 8px 0;
+}
+
+footer>p {
+  color: #94a3b8;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+/* ------------------------------------------------------------------
+   Phase 2 corrections (audit P1-2, P1-5, P1-6, P2-2, P2-7).
+   New rules only; reuse the existing palette and card style.
+   ------------------------------------------------------------------ */
+
+/* Shared data-status panel, styled like the existing white cards. */
+.status-card {
+  margin: 16px 0 24px;
+  padding: 20px 24px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(31, 41, 51, 0.1);
+}
+
+.status-card .chart-heading {
+  margin-bottom: 8px;
+}
+
+.status-card #status {
+  margin-bottom: 0;
+}
+
+.data-period #date-range {
+  color: #1f2933;
+}
+
+.error-message:not([hidden]) {
+  margin-top: 12px;
+}
+
+.data-period {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+}
+
+.data-period dt {
+  color: #475467;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.data-period dd {
+  margin: 2px 0 0;
+  color: #1f2933;
+  font-size: 16px;
+}
+
+/* Visible loading indicator while a request is in flight. */
+.status-card[aria-busy="true"] #status::before {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 8px;
+  vertical-align: -0.1em;
+  border: 2px solid #0b5c91;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: status-spin 0.8s linear infinite;
+}
+
+@keyframes status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-card[aria-busy="true"] #status::before {
+    animation: none;
+  }
+}
+
+#apply-filters:disabled {
+  cursor: not-allowed;
+}
+
+/* Error text: 6.5:1 on white. */
+.error-message {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 4px solid #b42318;
+  background: #fef3f2;
+  color: #b42318;
+  font-weight: 700;
+}
+
+/* Inline ZIP validation message on the black page background (11:1). */
+.field-error {
+  display: block;
+  margin: 6px 0 10px;
+  color: #fca5a5;
+  font-weight: 700;
+}
+
+.field-error[hidden] {
+  display: none;
+}
+
+#zip-code[aria-invalid="true"] {
+  outline: 2px solid #fca5a5;
+}
+
+/* Map fallback text sits on the black background: use the light text colour. */
+.map-message {
+  margin: 16px 0;
+  color: #f3f4f6;
+  font-weight: 700;
+}
+
+.chart-message {
+  margin: 16px 0;
+  color: #475467;
+  font-weight: 700;
+}
+
+/* Accessible data tables (P1-5). */
+.data-table-details {
+  margin-top: 16px;
+}
+
+.data-table-details summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.map-card .data-table-details summary,
+.map-card .data-table {
+  color: #f3f4f6;
+}
+
+.data-table {
+  width: 100%;
+  max-width: 480px;
+  margin-top: 10px;
+  border-collapse: collapse;
+}
+
+.data-table caption {
+  margin-bottom: 6px;
+  text-align: left;
+  font-style: italic;
+}
+
+.data-table th,
+.data-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #475569;
+  text-align: left;
+}
+
+.data-table td:last-child,
+.data-table th:last-child {
+  text-align: right;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* While new figures load, the previous map/chart is dimmed so it is not read as current. */
+.map-card[aria-busy="true"] #borough-map,
+.map-card[aria-busy="true"] .data-table-details,
+.chart-card[aria-busy="true"] .chart-wrapper,
+.chart-card[aria-busy="true"] .data-table-details {
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}

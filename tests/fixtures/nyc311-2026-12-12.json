@@ -1,0 +1,205 @@
+{
+ "capturedAt": "2026-12-12T23:56:53.088Z",
+ "periodEnd": "2026-12-12",
+ "citywide": [
+  {
+   "borough": "QUEENS",
+   "descriptor_2": "NO HEAT AND NO HOT WATER",
+   "n": "8133"
+  },
+  {
+   "borough": "QUEENS",
+   "descriptor_2": "NO HEAT",
+   "n": "22671"
+  },
+  {
+   "borough": "STATEN ISLAND",
+   "descriptor_2": "HEAT ON IN SUMMER",
+   "n": "15"
+  },
+  {
+   "borough": "QUEENS",
+   "descriptor_2": "NO HOT WATER",
+   "n": "5362"
+  },
+  {
+   "borough": "Unspecified",
+   "descriptor_2": "NO HEAT",
+   "n": "1"
+  },
+  {
+   "borough": "BROOKLYN",
+   "descriptor_2": "HEAT ON IN SUMMER",
+   "n": "329"
+  },
+  {
+   "borough": "STATEN ISLAND",
+   "descriptor_2": "NO HOT WATER",
+   "n": "616"
+  },
+  {
+   "borough": "QUEENS",
+   "descriptor_2": "HEAT ON IN SUMMER",
+   "n": "150"
+  },
+  {
+   "borough": "BROOKLYN",
+   "descriptor_2": "NO HEAT AND NO HOT WATER",
+   "n": "19106"
+  },
+  {
+   "borough": "STATEN ISLAND",
+   "descriptor_2": "NO HEAT AND NO HOT WATER",
+   "n": "760"
+  },
+  {
+   "borough": "BRONX",
+   "descriptor_2": "NO HEAT AND NO HOT WATER",
+   "n": "27041"
+  },
+  {
+   "borough": "MANHATTAN",
+   "descriptor_2": "NO HOT WATER",
+   "n": "14364"
+  },
+  {
+   "borough": "BRONX",
+   "descriptor_2": "NO HOT WATER",
+   "n": "16506"
+  },
+  {
+   "borough": "BROOKLYN",
+   "descriptor_2": "NO HEAT",
+   "n": "44879"
+  },
+  {
+   "borough": "MANHATTAN",
+   "descriptor_2": "NO HEAT AND NO HOT WATER",
+   "n": "16736"
+  },
+  {
+   "borough": "MANHATTAN",
+   "descriptor_2": "NO HEAT",
+   "n": "36767"
+  },
+  {
+   "borough": "BRONX",
+   "descriptor_2": "NO HEAT",
+   "n": "49471"
+  },
+  {
+   "borough": "MANHATTAN",
+   "descriptor_2": "HEAT ON IN SUMMER",
+   "n": "226"
+  },
+  {
+   "borough": "BROOKLYN",
+   "descriptor_2": "NO HOT WATER",
+   "n": "15371"
+  },
+  {
+   "borough": "STATEN ISLAND",
+   "descriptor_2": "NO HEAT",
+   "n": "1695"
+  },
+  {
+   "borough": "BRONX",
+   "descriptor_2": "HEAT ON IN SUMMER",
+   "n": "271"
+  }
+ ],
+ "zips": {
+  "10458": [
+   {
+    "borough": "BRONX",
+    "descriptor_2": "HEAT ON IN SUMMER",
+    "n": "22"
+   },
+   {
+    "borough": "BRONX",
+    "descriptor_2": "NO HEAT",
+    "n": "3991"
+   },
+   {
+    "borough": "BRONX",
+    "descriptor_2": "NO HEAT AND NO HOT WATER",
+    "n": "2452"
+   },
+   {
+    "borough": "BRONX",
+    "descriptor_2": "NO HOT WATER",
+    "n": "1549"
+   }
+  ],
+  "10463": [
+   {
+    "borough": "BRONX",
+    "descriptor_2": "HEAT ON IN SUMMER",
+    "n": "7"
+   },
+   {
+    "borough": "BRONX",
+    "descriptor_2": "NO HEAT",
+    "n": "2296"
+   },
+   {
+    "borough": "BRONX",
+    "descriptor_2": "NO HEAT AND NO HOT WATER",
+    "n": "816"
+   },
+   {
+    "borough": "BRONX",
+    "descriptor_2": "NO HOT WATER",
+    "n": "516"
+   },
+   {
+    "borough": "MANHATTAN",
+    "descriptor_2": "HEAT ON IN SUMMER",
+    "n": "1"
+   },
+   {
+    "borough": "MANHATTAN",
+    "descriptor_2": "NO HEAT",
+    "n": "205"
+   },
+   {
+    "borough": "MANHATTAN",
+    "descriptor_2": "NO HEAT AND NO HOT WATER",
+    "n": "126"
+   },
+   {
+    "borough": "MANHATTAN",
+    "descriptor_2": "NO HOT WATER",
+    "n": "77"
+   }
+  ],
+  "11208": [
+   {
+    "borough": "BROOKLYN",
+    "descriptor_2": "HEAT ON IN SUMMER",
+    "n": "12"
+   },
+   {
+    "borough": "BROOKLYN",
+    "descriptor_2": "NO HEAT",
+    "n": "1358"
+   },
+   {
+    "borough": "BROOKLYN",
+    "descriptor_2": "NO HEAT AND NO HOT WATER",
+    "n": "998"
+   },
+   {
+    "borough": "BROOKLYN",
+    "descriptor_2": "NO HOT WATER",
+    "n": "1461"
+   },
+   {
+    "borough": "QUEENS",
+    "descriptor_2": "NO HEAT",
+    "n": "4"
+   }
+  ]
+ },
+ "latest": "2026-11-30T14:46:29.000"
+}

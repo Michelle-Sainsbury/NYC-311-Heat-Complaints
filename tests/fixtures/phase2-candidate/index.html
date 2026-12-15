@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <title>NYC 311 Heat Complaints</title>
+
+  <link rel="stylesheet" href="style.css">
+
+  <!--
+    Libraries are pinned to exact versions with Subresource Integrity (SRI).
+    These are the same files production loaded before pinning (verified 2026-12-12).
+    To upgrade: change the version, then regenerate the hash (tests: npm run sri).
+  -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"
+    integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE"
+    crossorigin="anonymous"
+  ></script>
+  <script
+    src="https://cdn.jsdelivr.net/npm/d3@7.9.2/dist/d3.min.js"
+    integrity="sha384-LxfWGZyh6PaLjBRPf7NWiEYs9Mn0UQ6ZmqbLLZhxlOBBNWF2a2K0Pfc5efkrNnhQ"
+    crossorigin="anonymous"
+  ></script>
+
+  <style>
+    /* Scoped footer styles so existing dashboard styles remain unchanged. */
+    #michelle-consulting-footer {
+      box-sizing: border-box;
+      display: block;
+      margin: 28px 0 0;
+      padding: 24px;
+      background: #111827;
+      border: 1px solid #475569;
+      border-radius: 12px;
+      color: #e5e7eb;
+      font-size: 14px;
+      line-height: 1.6;
+      text-align: left;
+    }
+
+    #michelle-consulting-footer .consulting-footer {
+      display: block;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    #michelle-consulting-footer h2 {
+      display: block;
+      margin: 0 0 8px;
+      color: #ffffff;
+      font-size: 1.25rem;
+      line-height: 1.4;
+      font-weight: 700;
+    }
+
+    #michelle-consulting-footer p {
+      display: block;
+      margin: 0 0 12px;
+      color: #cbd5e1;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    #michelle-consulting-footer .source-note {
+      margin: 0;
+      padding-top: 16px;
+      border-top: 1px solid #334155;
+      color: #cbd5e1;
+      font-size: 12px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="container">
+
+    <header class="page-header">
+      <p class="eyebrow">NYC Housing Data</p>
+
+      <h1>NYC 311 Heat &amp; Hot Water Complaints</h1>
+
+      <p class="context">
+        Heat and hot water complaints may signal that New Yorkers are
+        living without essential services during colder months.
+      </p>
+      <p class="audience">
+      Designed for tenants, housing advocates, attorneys, landlords and property managers, funders, policymakers, and contractors or service businesses seeking to understand where heat and hot water problems are concentrated across NYC. Complaint patterns may also help service providers identify areas of potential repair and maintenance demand.
+</p>
+    </header>
+
+    <section class="insight-card">
+      <h2>Key Insight</h2>
+
+      <!-- Filled only from live data; never ships with a data claim. -->
+      <p class="insight" aria-live="polite">
+        Loading live NYC 311 data&hellip;
+      </p>
+    </section>
+<p class="instructions">
+  <strong>How to use:</strong> Select a borough to view complaint totals on the NYC map, or enter a ZIP code for a more localized analysis. Use the complaint-type filter to explore Heat, Hot Water, or combined complaints.
+</p>
+<form class="filter-card" id="filter-form" novalidate>
+  <label for="borough-select">Select a borough:</label>
+
+  <select id="borough-select">
+    <option value="">Choose a borough</option>
+    <option value="BRONX">Bronx</option>
+    <option value="BROOKLYN">Brooklyn</option>
+    <option value="MANHATTAN">Manhattan</option>
+    <option value="QUEENS">Queens</option>
+    <option value="STATEN ISLAND">Staten Island</option>
+  </select>
+  <label for="zip-code">Enter a ZIP code:</label>
+
+<input
+  id="zip-code"
+  type="text"
+  inputmode="numeric"
+  maxlength="5"
+  autocomplete="postal-code"
+  placeholder="Example: 10458"
+  aria-describedby="zip-error"
+/>
+<span id="zip-error" class="field-error" hidden></span>
+<label for="complaint-filter">Complaint type:</label>
+
+<select id="complaint-filter">
+<option value="all">All Heat & Hot Water</option>
+<option value="heat">Heat Only</option>
+<option value="hot-water">Hot Water Only</option>
+<option value="both">No Heat & No Hot Water</option>
+</select>
+<button id="apply-filters" type="submit">
+  Apply Filters
+</button>
+</form>
+
+    <!--
+      Shared data-status panel: visible in both the borough map view and the ZIP view.
+      Distinguishes the requested period, the latest record NYC Open Data has published,
+      and when this page last refreshed.
+    -->
+    <section class="status-card" aria-labelledby="status-heading" aria-busy="true">
+      <div class="chart-heading">
+        <div>
+          <h2 id="status-heading" class="visually-hidden">Data status</h2>
+          <dl class="data-period">
+            <div>
+              <dt>Requested period</dt>
+              <dd id="date-range">Loading&hellip;</dd>
+            </div>
+            <div>
+              <dt>Latest record available</dt>
+              <dd id="data-through">Loading&hellip;</dd>
+            </div>
+            <div>
+              <dt>Last refreshed</dt>
+              <dd id="last-refreshed">Not yet refreshed</dd>
+            </div>
+          </dl>
+        </div>
+
+        <button id="refresh-button" type="button">
+          Refresh Live Data
+        </button>
+      </div>
+
+      <div id="status" role="status" aria-live="polite">
+        Loading live NYC 311 data...
+      </div>
+      <div id="error-message" class="error-message" role="alert" hidden></div>
+    </section>
+
+   <section class="map-card">
+  <div class="map-heading">
+    <div>
+      <h2 id="map-title">NYC Heat & Hot Water Complaints</h2>
+      <p id="map-subtitle">Complaint totals by borough</p>
+    </div>
+  </div>
+
+  <div id="borough-map"></div>
+
+  <details class="data-table-details" hidden>
+    <summary>View borough totals as a table</summary>
+    <table id="borough-data-table" class="data-table">
+      <caption id="borough-table-caption">Heat and hot water complaints by borough</caption>
+      <thead>
+        <tr><th scope="col">Borough</th><th scope="col">Complaints</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </details>
+</section>
+    <section class="chart-card">
+
+      <div class="chart-heading">
+        <div>
+          <h2 id="chart-title">Complaints by Borough</h2>
+        </div>
+      </div>
+
+      <div class="chart-wrapper">
+        <canvas
+          id="complaints-chart"
+          aria-label="Bar chart of complaint categories"
+          role="img"
+        ></canvas>
+        <p id="chart-message" class="chart-message" hidden></p>
+      </div>
+
+      <details class="data-table-details" hidden>
+        <summary>View chart values as a table</summary>
+        <table id="zip-data-table" class="data-table">
+          <caption id="zip-table-caption">Complaints by category</caption>
+          <thead>
+            <tr><th scope="col">Complaint category</th><th scope="col">Complaints</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </details>
+        </section>
+
+    <footer id="michelle-consulting-footer">
+      <div class="consulting-footer">
+        <h2>Built by Michelle Sainsbury Consulting</h2>
+        <p>Housing • Human Services • Data • AI</p>
+        <p>
+          Custom analytics, housing-data reports, and
+          organizational dashboards available.
+        </p>
+      </div>
+      <a href="https://www.linkedin.com/in/michellesainsbury" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 8px 0 20px; padding: 12px 20px; background: #2563eb; color: #ffffff; border-radius: 8px; font-weight: 600; text-decoration: none;">Request a Custom Analysis</a>
+
+      <p class="source-note">
+        Source: NYC Open Data, 311 Service Requests from 2020 to Present.
+        Data is requested live when the page loads.
+      </p>
+    </footer>
+
+    </main>
+
+    <script src="script.js"></script>
+
+    </body>
+
+    </html>
