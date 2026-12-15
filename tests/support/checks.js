@@ -10,7 +10,7 @@ import {
   chartTotal,
   applyFilters
 } from "./load-app.js";
-import { createMockFetch } from "./mock-api.js";
+import { createMockFetch, isGeoUrl } from "./mock-api.js";
 
 const STATIC_CLAIM = /Bronx had the highest[^.]*during the selected time period/i;
 const result = (pass, detail) => ({ pass: Boolean(pass), detail });
@@ -135,7 +135,7 @@ export const CHECKS = [
     title: "Loading state is visible while a request is pending; updating regions are marked busy",
     finding: "P1-2, P2-7",
     async run(dir) {
-      const mock = createMockFetch({ hold: (u) => !u.includes("gthc-hcne") });
+      const mock = createMockFetch({ hold: (u) => !isGeoUrl(u) });
       const ctx = await loadApp({ dir, fetchImpl: mock.fetchImpl });
       const status = $(ctx, "status");
       const mapCard = ctx.document.querySelector(".map-card");
@@ -196,7 +196,7 @@ export const CHECKS = [
       const mock = createMockFetch();
       const ctx = await loadApp({
         dir,
-        fetchImpl: (u) => (String(u).includes("gthc-hcne") ? Promise.reject(new TypeError("x")) : mock.fetchImpl(u))
+        fetchImpl: (u) => (isGeoUrl(String(u)) ? Promise.reject(new TypeError("x")) : mock.fetchImpl(u))
       });
       const p = $(ctx, "borough-map").querySelector("p");
       const color = p ? ctx.window.getComputedStyle(p).color : "";
@@ -233,14 +233,14 @@ export const CHECKS = [
     title: "Concurrent loads download the borough GeoJSON only once",
     finding: "P2-7",
     async run(dir) {
-      const mock = createMockFetch({ hold: (u) => u.includes("gthc-hcne") });
+      const mock = createMockFetch({ hold: (u) => isGeoUrl(u) });
       const ctx = await loadApp({ dir, fetchImpl: mock.fetchImpl });
       ctx.document.getElementById("refresh-button").disabled = false; // force a second load
       ctx.document.getElementById("refresh-button").click();
       await settle();
       mock.held.forEach((h) => h.release());
       await settle();
-      const geoCalls = mock.calls.filter((u) => u.includes("gthc-hcne")).length;
+      const geoCalls = mock.calls.filter((u) => isGeoUrl(u)).length;
       return result(geoCalls === 1, `GeoJSON requests=${geoCalls}`);
     }
   },
@@ -250,7 +250,7 @@ export const CHECKS = [
     finding: "P2-8",
     async run(dir) {
       let holdNext = false;
-      const mock = createMockFetch({ hold: (u) => holdNext && !u.includes("gthc-hcne") });
+      const mock = createMockFetch({ hold: (u) => holdNext && !isGeoUrl(u) });
       const ctx = await loadApp({ dir, fetchImpl: mock.fetchImpl });
       holdNext = true;
       await applyFilters(ctx, { borough: "STATEN ISLAND" }); // held (slow)

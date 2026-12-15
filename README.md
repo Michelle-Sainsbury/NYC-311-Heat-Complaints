@@ -54,7 +54,7 @@ Complaint patterns can help users see where heat and hot water problems are conc
 
 NYC Open Data, **311 Service Requests from 2020 to Present**. Dataset ID: [`erm2-nwe9`](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9).
 
-Borough outlines come from NYC Open Data, **Borough Boundaries**. Dataset ID: [`gthc-hcne`](https://data.cityofnewyork.us/City-Government/Borough-Boundaries/gthc-hcne).
+Borough outlines: NYC Department of City Planning, **Borough Boundaries**, version 26c, via NYC Open Data. Dataset ID: [`gthc-hcne`](https://data.cityofnewyork.us/City-Government/Borough-Boundaries/gthc-hcne). The original full-resolution file is served from this site, unmodified ([`data/`](data/README.md) records its source, checksum and update steps). Complaint figures are always requested live from NYC Open Data.
 
 ## Data Methodology
 
@@ -99,7 +99,8 @@ The data-status panel separates three dates and times:
 - **Publication lag.** Recent days may be missing until NYC Open Data publishes them (see Freshness Indicators).
 - **Visitor's date.** The period ends on the visitor's local date, which can differ from New York's near midnight.
 - **Live service.** If NYC Open Data is slow or unavailable, the page shows an error and no figures until data loads.
-- **Borough map download.** The map outlines (about 1.1 MB compressed) come from NYC Open Data separately from the complaint figures. The figures, filters, table, CSV and share links never wait for the map. If the map hasn't arrived within 20 seconds, the download is cancelled and a message with a **Retry map** button appears; **Refresh Live Data** also retries it.
+- **Borough map.** The official boundary file (3.2 MB uncompressed) is served from this site, separately from the complaint figures. The figures, filters, table, CSV and share links never wait for the map. If the map hasn't arrived within 20 seconds, the download is cancelled and a message with a **Retry map** button appears; **Refresh Live Data** also retries it.
+- **Slow responses.** If NYC Open Data has not returned the complaint figures within 60 seconds, the request is cancelled and the page says so. **Refresh Live Data** tries again.
 
 ## Privacy
 
@@ -152,6 +153,7 @@ npm run lighthouse                     # Lighthouse reports in lighthouse-result
 - `script.js`: API requests, filtering, map and chart rendering, status and error handling
 - `tests/`: automated tests and fixtures (not deployed)
 - `.github/workflows/tests.yml`: continuous integration (not deployed)
+- `data/borough-boundaries.geojson`: official borough boundaries (DCP version 26c, unmodified); see `data/README.md`
 - `favicon.svg`, `og-image.png`: browser icon and social-preview image (the image shows no figures, so it never goes out of date)
 - `.vercelignore`: keeps tests, CI files and `.mailmap` off the public site
 - `.mailmap`: shows one author name in Git history tools (history itself is unchanged)

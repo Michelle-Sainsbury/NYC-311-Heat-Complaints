@@ -1,7 +1,7 @@
 // Checks for the release corrections authorized on 2026-12-13 (A–F and P3-3).
 // Each must PASS on the corrected app and FAIL on the versions listed in mustFailOn.
 import { loadApp, settle, isShown, text, applyFilters } from "./load-app.js";
-import { createMockFetch, syntheticFixture } from "./mock-api.js";
+import { createMockFetch, syntheticFixture, isGeoUrl } from "./mock-api.js";
 
 const result = (pass, detail) => ({ pass: Boolean(pass), detail });
 const $ = (ctx, id) => ctx.document.getElementById(id);
@@ -124,7 +124,7 @@ export const RELEASE_CHECKS = [
     finding: "P3-3",
     mustFailOn: ["7358af8", "phase2"],
     async run(dir) {
-      const held = createMockFetch({ hold: (u) => !u.includes("gthc-hcne") });
+      const held = createMockFetch({ hold: (u) => !isGeoUrl(u) });
       const loading = await loadApp({ dir, fetchImpl: held.fetchImpl });
       const duringLoad = [$(loading, "download-csv")?.disabled, $(loading, "copy-link")?.disabled];
       const mock = createMockFetch();

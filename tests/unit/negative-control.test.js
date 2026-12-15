@@ -7,6 +7,7 @@ import { CHECKS } from "../support/checks.js";
 import { FINAL_CHECKS } from "../support/checks-final.js";
 import { RELEASE_CHECKS } from "../support/checks-release.js";
 import { MAP_CHECKS } from "../support/checks-map.js";
+import { LOCAL_CHECKS } from "../support/checks-local.js";
 import { BASELINE_DIR, PHASE2_DIR, PRODUCTION_DIR } from "../support/load-app.js";
 
 const VERSIONS = { "7358af8": BASELINE_DIR, phase2: PHASE2_DIR, production: PRODUCTION_DIR };
@@ -14,7 +15,8 @@ const all = [
   ...CHECKS.map((c) => ({ ...c, mustFailOn: c.mustFailOn || ["7358af8"] })),
   ...FINAL_CHECKS,
   ...RELEASE_CHECKS,
-  ...MAP_CHECKS
+  ...MAP_CHECKS,
+  ...LOCAL_CHECKS
 ];
 
 for (const [version, dir] of Object.entries(VERSIONS)) {

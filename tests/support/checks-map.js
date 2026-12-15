@@ -3,7 +3,7 @@
 // Each must PASS on the corrected app and FAIL on the versions in mustFailOn — including the
 // production code at 3c30962 — so the suite proves it detects the defect.
 import { loadApp, settle, isShown, text, applyFilters, currentChart, chartTotal } from "./load-app.js";
-import { createMockFetch } from "./mock-api.js";
+import { createMockFetch, isGeoUrl } from "./mock-api.js";
 
 const result = (pass, detail) => ({ pass: Boolean(pass), detail });
 const $ = (ctx, id) => ctx.document.getElementById(id);
@@ -69,7 +69,7 @@ export const MAP_CHECKS = [
       $(ctx, "retry-map")?.click();
       await settle();
       const paths = ctx.document.querySelectorAll("#borough-map path").length;
-      const geoCalls = mock.calls.filter((u) => u.includes("gthc-hcne")).length;
+      const geoCalls = mock.calls.filter((u) => isGeoUrl(u)).length;
       const pass = paths === 5 && geoCalls === 2 && !isShown($(ctx, "retry-map")) &&
         ctx.document.querySelector(".map-card").getAttribute("aria-busy") === "false";
       return result(pass, `map paths=${paths}; GeoJSON requests=${geoCalls}; retry visible=${isShown($(ctx, "retry-map"))}`);
@@ -145,7 +145,7 @@ export const MAP_CHECKS = [
     finding: "Incident 2026-12-15",
     mustFailOn: [],
     async run(dir) {
-      const mock = createMockFetch({ hold: (u) => u.includes("gthc-hcne") });
+      const mock = createMockFetch({ hold: (u) => isGeoUrl(u) });
       const ctx = await loadApp({ dir, fetchImpl: mock.fetchImpl, before: fastTimeout(5000) });
       $(ctx, "apply-filters").disabled = false; // production keeps it disabled; force a second selection
       await applyFilters(ctx, { borough: "BRONX" });
@@ -169,12 +169,12 @@ export const MAP_CHECKS = [
       $(ctx, "refresh-button").disabled = false;
       $(ctx, "refresh-button").click(); // second load while the first map download is in flight
       await settle();
-      const inFlight = mock.calls.filter((u) => u.includes("gthc-hcne")).length;
+      const inFlight = mock.calls.filter((u) => isGeoUrl(u)).length;
       await wait(500); // first download times out
       await settle();
       $(ctx, "refresh-button").click(); // a new load must start a fresh download
       await settle();
-      const total = mock.calls.filter((u) => u.includes("gthc-hcne")).length;
+      const total = mock.calls.filter((u) => isGeoUrl(u)).length;
       const paths = ctx.document.querySelectorAll("#borough-map path").length;
       return result(inFlight === 1 && total === 2 && paths === 5, `downloads while overlapping=${inFlight}; after timeout + refresh=${total}; paths=${paths}`);
     }

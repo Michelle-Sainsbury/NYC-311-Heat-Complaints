@@ -1,6 +1,8 @@
 const API_ENDPOINT = "https://data.cityofnewyork.us/resource/erm2-nwe9.json";
-const BOROUGH_GEOJSON_URL =
-  "https://data.cityofnewyork.us/api/v3/views/gthc-hcne/query.geojson?accessType=DOWNLOAD";
+// Official NYC Department of City Planning borough boundaries (version 26c), served from
+// this site, unmodified. See data/README.md for the source, checksum and update steps.
+// Complaint figures are still requested live from NYC Open Data (API_ENDPOINT).
+const BOROUGH_GEOJSON_URL = "data/borough-boundaries.geojson";
 const today = new Date();
 const CURRENT_YEAR = today.getFullYear();
 
@@ -81,6 +83,13 @@ const boroughTableBody = document.querySelector("#borough-data-table tbody");
 const boroughTableCaption = document.getElementById("borough-table-caption");
 const zipTableBody = document.querySelector("#zip-data-table tbody");
 const zipTableCaption = document.getElementById("zip-table-caption");
+
+// Complaint-data requests give up after this long, so a stalled NYC Open Data request ends
+// in a clear error with Refresh Live Data available instead of an endless "Loading…".
+const DATA_TIMEOUT_MS =
+  Number(window.NYC311_CONFIG && window.NYC311_CONFIG.dataTimeoutMs) > 0 ?
+    Number(window.NYC311_CONFIG.dataTimeoutMs) :
+    60000;
 
 // The borough map is optional: if its download stalls, the page gives up after this long,
 // shows a fallback with a Retry button, and everything else keeps working.
@@ -325,24 +334,48 @@ class ApiError extends Error {
 
 class NetworkError extends Error {}
 
+class DataTimeoutError extends Error {}
+
+/** Fetches JSON from NYC Open Data, giving up (and aborting) after DATA_TIMEOUT_MS. */
 async function fetchJson(url) {
-  let response;
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    if (controller) controller.abort();
+  }, DATA_TIMEOUT_MS);
 
   try {
-    response = await fetch(url);
-  } catch (error) {
-    throw new NetworkError(error.message);
-  }
+    let response;
 
-  if (!response.ok) {
-    throw new ApiError(response.status);
-  }
+    try {
+      response = await fetch(url, controller ? { signal: controller.signal } : {});
+    } catch (error) {
+      if (timedOut) throw new DataTimeoutError(`No response within ${DATA_TIMEOUT_MS} ms`);
+      throw new NetworkError(error.message);
+    }
 
-  return response.json();
+    if (!response.ok) {
+      throw new ApiError(response.status);
+    }
+
+    try {
+      return await response.json();
+    } catch (error) {
+      if (timedOut) throw new DataTimeoutError(`No response within ${DATA_TIMEOUT_MS} ms`);
+      throw error;
+    }
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Turns a failure into a message that names its actual cause (audit P2-2). */
 function describeError(error) {
+  if (error instanceof DataTimeoutError) {
+    return `NYC Open Data did not respond within ${Math.round(DATA_TIMEOUT_MS / 1000)} seconds, so the complaint figures could not be loaded. Select Refresh Live Data to try again.`;
+  }
+
   if (error instanceof NetworkError) {
     return "Could not reach NYC Open Data. Check your internet connection, then select Refresh Live Data.";
   }
