@@ -97,7 +97,7 @@ const DATA_TIMEOUT_MS =
 const MAP_TIMEOUT_MS =
   Number(window.NYC311_CONFIG && window.NYC311_CONFIG.mapTimeoutMs) > 0 ?
     Number(window.NYC311_CONFIG.mapTimeoutMs) :
-    20000;
+    60000;
 
 let complaintsChart = null;
 let boroughGeoPromise = null;

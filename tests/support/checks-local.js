@@ -99,7 +99,7 @@ export const LOCAL_CHECKS = [
   },
   {
     id: "D-DEFAULT-60S",
-    title: "The production default for complaint data is 60 seconds and for the map 20 seconds",
+    title: "The production default for complaint data is 60 seconds and for the map 60 seconds",
     finding: "PR #2 round 2",
     mustFailOn: ["production"],
     async run(dir) {
@@ -110,7 +110,7 @@ export const LOCAL_CHECKS = [
         return m ? Number(m[1]) : null;
       };
       const values = [grab("DATA_TIMEOUT_MS"), grab("MAP_TIMEOUT_MS")];
-      return result(values[0] === 60000 && values[1] === 20000, `data=${values[0]} ms; map=${values[1]} ms`);
+      return result(values[0] === 60000 && values[1] === 60000, `data=${values[0]} ms; map=${values[1]} ms`);
     }
   }
 ];

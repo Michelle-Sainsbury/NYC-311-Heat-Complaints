@@ -9,7 +9,7 @@ const result = (pass, detail) => ({ pass: Boolean(pass), detail });
 const $ = (ctx, id) => ctx.document.getElementById(id);
 const insight = (ctx) => text(ctx.document.querySelector(".insight"));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-/** Short map timeout for tests; production uses the 20-second default. */
+/** Short map timeout for tests; production uses the 60-second default. */
 const fastTimeout = (ms = 150) => (w) => { w.NYC311_CONFIG = { mapTimeoutMs: ms }; };
 
 function controlsUsable(ctx) {
@@ -32,7 +32,7 @@ export const MAP_CHECKS = [
     mustFailOn: ["production"],
     async run(dir) {
       const mock = createMockFetch({ geo: ["stall", "stall", "stall"] });
-      const ctx = await loadApp({ dir, fetchImpl: mock.fetchImpl }); // default 20 s timeout
+      const ctx = await loadApp({ dir, fetchImpl: mock.fetchImpl }); // default 60 s timeout
       const c = controlsUsable(ctx);
       const pass = allUsable(c) && /93,289/.test(insight(ctx)) && /loaded/i.test(text($(ctx, "status")));
       return result(pass, `${JSON.stringify(c)}; status="${text($(ctx, "status"))}"`);
