@@ -99,7 +99,7 @@ test.describe("states", () => {
 
   test("map outline failure: light-coloured fallback text and data table still available", async ({ page }) => {
     await routes(page);
-    await page.route("**/gthc-hcne/**", (r) => r.abort());
+    await page.route(/gthc-hcne|borough-boundaries\.geojson/, (r) => r.abort());
     await page.goto(APP);
     await waitIdle(page);
     const color = await page.locator(".map-message").evaluate((el) => getComputedStyle(el).color);
@@ -290,4 +290,74 @@ test("P3-3: a shared link opens with its filters, and Download CSV saves the fig
   await page.click("#apply-filters");
   await waitIdle(page);
   expect(new URL(page.url()).search).toBe("?borough=QUEENS");
+});
+
+// ---- Map reliability (incident 2026-12-15) --------------------------------------------
+
+test("Map stall: everything else works; after the timeout a fallback and Retry map appear; Retry draws the map", async ({ page }) => {
+  await page.addInitScript(() => { window.NYC311_CONFIG = { mapTimeoutMs: 1500 }; });
+  await routes(page);
+  let stall = true;
+  await page.route(/gthc-hcne|borough-boundaries\.geojson/, (route) => (stall ? new Promise(() => {}) : route.fallback()));
+  await page.goto(APP);
+  await expect(page.locator(".status-card")).toHaveAttribute("data-loading", "false", { timeout: 15000 });
+  await expect(page.locator("#status")).toContainText("Live data loaded");
+  for (const sel of ["#apply-filters", "#refresh-button", "#download-csv", "#copy-link"]) await expect(page.locator(sel)).toBeEnabled();
+  await expect(page.locator(".map-message")).toContainText("taking too long", { timeout: 5000 });
+  await expect(page.locator("#retry-map")).toBeVisible();
+  // Filters, table, CSV and share link still work with no map.
+  await page.selectOption("#borough-select", "QUEENS");
+  await page.click("#apply-filters");
+  await expect(page.locator("#borough-data-table tbody tr")).toHaveCount(1);
+  expect(new URL(page.url()).search).toBe("?borough=QUEENS");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click("#download-csv")]);
+  expect(download.suggestedFilename()).toContain("queens");
+  // Retry once the map service answers again.
+  await expect(page.locator("#retry-map")).toBeVisible({ timeout: 5000 });
+  stall = false;
+  await page.click("#retry-map");
+  await expect(page.locator("#borough-map path")).toHaveCount(5);
+  await expect(page.locator("#retry-map")).toHaveCount(0);
+});
+
+test("Slow map: data and controls are ready before the map, which then draws", async ({ page }) => {
+  await routes(page);
+  await page.route(/gthc-hcne|borough-boundaries\.geojson/, async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.fallback();
+  });
+  await page.goto(APP);
+  await expect(page.locator(".status-card")).toHaveAttribute("data-loading", "false", { timeout: 15000 });
+  await expect(page.locator("#borough-map path")).toHaveCount(0);
+  await expect(page.locator(".map-message")).toContainText("Loading the map");
+  await expect(page.locator("#refresh-button")).toBeEnabled();
+  await expect(page.locator("#borough-map path")).toHaveCount(5, { timeout: 10000 });
+});
+
+// ---- PR #2 round 2: local boundaries and complaint-data time limit ----------------------
+
+test("The map is drawn from the site's own boundary file; no request to the remote boundary API", async ({ page }) => {
+  const mapRequests = [];
+  page.on("request", (r) => { if (/gthc-hcne|borough-boundaries\.geojson/.test(r.url())) mapRequests.push(new URL(r.url()).pathname); });
+  await routes(page);
+  await page.goto(APP);
+  await waitIdle(page);
+  await expect(page.locator("#borough-map path")).toHaveCount(5);
+  expect(mapRequests).toEqual(["/data/borough-boundaries.geojson"]);
+  await expect(page.locator(".source-note")).toContainText("NYC Department of City Planning, version 26c");
+});
+
+test("Complaint data that stalls times out with a clear alert; Refresh Live Data recovers", async ({ page }) => {
+  await page.addInitScript(() => { window.NYC311_CONFIG = { dataTimeoutMs: 1500 }; });
+  await routes(page);
+  let stall = true;
+  await page.route("**/resource/erm2-nwe9.json**", (route) => (stall ? new Promise(() => {}) : route.fallback()));
+  await page.goto(APP);
+  await expect(page.getByRole("alert")).toContainText("did not respond within 2 seconds", { timeout: 10000 });
+  await expect(page.locator("#refresh-button")).toBeEnabled();
+  await expect(page.locator(".insight")).not.toContainText(/\d,\d{3}/);
+  stall = false;
+  await page.click("#refresh-button");
+  await expect(page.locator(".insight")).toContainText("93,289", { timeout: 10000 });
+  await expect(page.getByRole("alert")).toBeHidden();
 });

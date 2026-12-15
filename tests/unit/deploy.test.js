@@ -31,7 +31,8 @@ describe(".vercelignore", () => {
 
   it("deploys only the expected files", () => {
     expect(deployed.sort()).toEqual([
-      ".vercelignore", "README.md", "favicon.svg", "index.html", "og-image.png", "script.js", "style.css"
+      ".vercelignore", "README.md", "data/README.md", "data/borough-boundaries.geojson",
+      "favicon.svg", "index.html", "og-image.png", "script.js", "style.css"
     ]);
   });
 

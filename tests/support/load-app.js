@@ -10,6 +10,7 @@ const D3_SOURCE = readFileSync(pkgFile("d3/dist/d3.min.js"), "utf8");
 export const APP_DIR = new URL("../../", import.meta.url);
 export const BASELINE_DIR = new URL("../fixtures/baseline-7358af8/", import.meta.url);
 export const PHASE2_DIR = new URL("../fixtures/phase2-candidate/", import.meta.url);
+export const PRODUCTION_DIR = new URL("../fixtures/production-3c30962/", import.meta.url);
 
 // 2026-12-12 6:00 PM in New York (tests run with TZ=America/New_York).
 export const FIXED_NOW = new Date("2026-12-12T18:00:00-05:00").getTime();
@@ -38,6 +39,7 @@ export async function loadApp({ dir = APP_DIR, fetchImpl, now = FIXED_NOW, befor
     window.Date = FixedDate;
   })();`);
   window.fetch = fetchImpl;
+  window.DOMException = window.DOMException || DOMException;
   window.eval(D3_SOURCE);
 
   class FakeChart {

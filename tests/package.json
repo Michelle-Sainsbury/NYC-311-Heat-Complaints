@@ -8,7 +8,8 @@
     "test:e2e": "playwright test",
     "reconcile": "node scripts/reconcile.mjs",
     "sri": "node scripts/sri.mjs",
-    "lighthouse": "node scripts/lighthouse.mjs"
+    "lighthouse": "node scripts/lighthouse.mjs",
+    "update-boundaries": "node scripts/update-borough-boundaries.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

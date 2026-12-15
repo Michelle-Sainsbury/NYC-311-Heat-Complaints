@@ -26,7 +26,7 @@ export async function routes(page, mode = "mock") {
   const held = [];
   await page.route("https://data.cityofnewyork.us/**", async (route) => {
     const url = route.request().url();
-    const isGeo = url.includes("gthc-hcne");
+    const isGeo = url.includes("gthc-hcne") || url.includes("borough-boundaries.geojson");
     const fulfillMock = () => {
       const r = answer(url);
       return r.text().then((body) =>

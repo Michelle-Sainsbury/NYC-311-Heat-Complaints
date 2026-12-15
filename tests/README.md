@@ -12,6 +12,7 @@ npx playwright test e2e/app.spec.js --project=chromium   # or --project=firefox 
 npm run reconcile                # compares the app with live NYC Open Data (needs network)
 npm run sri                      # prints SRI hashes after a library upgrade
 npm run lighthouse               # Lighthouse reports (desktop + mobile) in lighthouse-results/
+npm run update-boundaries        # refresh data/borough-boundaries.geojson from NYC Open Data (see data/README.md)
 ```
 
 | Suite | What it proves |
@@ -23,11 +24,13 @@ npm run lighthouse               # Lighthouse reports (desktop + mobile) in ligh
 | `unit/deploy.test.js` | `.vercelignore` deploys the page and its files, and nothing from `tests/` or `.github/` (same matcher as the Vercel CLI, `ignore@4.0.6`) |
 | `e2e/app.spec.js` | Real-browser layouts (320–1280 px), 44 px touch targets, focus outline, loading/error/empty/invalid states, SRI enforcement, axe scan, keyboard order, 200% zoom, reduced motion, forced colours, share links and CSV download |
 | `support/checks-release.js` | Share links, CSV export and unused-code checks (with negative controls) |
+| `support/checks-local.js` | Locally hosted boundaries (request path, attribution) and the 60-second complaint-data limit, with negative controls against production |
+| `support/checks-map.js` | Map reliability: stalled, timed-out, failed, retried, slow and overlapping map downloads; negative controls against production `3c30962` (`fixtures/production-3c30962/`) |
 | `scripts/lighthouse.mjs` | Lighthouse in CI; reports uploaded as a workflow artifact |
 | `scripts/og-image.html` | Source used to render `og-image.png` (1200×630) |
 
 Fixtures in `fixtures/` are real API responses captured on 2026-12-12 with
-`node scripts/capture-fixtures.mjs 2026-12-12`. Edge cases (a given borough leading,
+`node scripts/capture-fixtures.mjs 2026-12-12`. The map tests use the site's own `data/borough-boundaries.geojson`. Edge cases (a given borough leading,
 records whose borough is "Unspecified") use `syntheticFixture()` in `support/mock-api.js`.
 
 This workspace could not download Playwright's Firefox and WebKit builds (network policy), so those engines run in GitHub Actions (`cross-browser` job).

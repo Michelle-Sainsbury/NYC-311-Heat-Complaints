@@ -5,10 +5,13 @@ import { readFileSync } from "node:fs";
 
 const fixtureUrl = new URL("../fixtures/nyc311-2026-12-12.json", import.meta.url);
 export const FIXTURE = JSON.parse(readFileSync(fixtureUrl, "utf8"));
+// The site's own copy of the official borough boundaries (data/), byte-identical to the
+// NYC Open Data download, answers both the old remote URL and the new local path.
 export const GEOJSON_TEXT = readFileSync(
-  new URL("../fixtures/borough-boundaries.geojson", import.meta.url),
+  new URL("../../data/borough-boundaries.geojson", import.meta.url),
   "utf8"
 );
+export const isGeoUrl = (url) => url.includes("gthc-hcne") || url.includes("borough-boundaries.geojson");
 
 function response(status, body) {
   return {
@@ -26,7 +29,7 @@ function matchAll(where, field) {
 
 /** Answers one Socrata request URL from the fixture. */
 export function answer(url, fixture = FIXTURE) {
-  if (url.includes("gthc-hcne")) return response(200, GEOJSON_TEXT);
+  if (isGeoUrl(url)) return response(200, GEOJSON_TEXT);
 
   const params = new URL(url).searchParams;
   const select = params.get("$select") || "";
@@ -67,32 +70,54 @@ export function answer(url, fixture = FIXTURE) {
  * Builds a fetch() replacement. `mode` controls failures:
  *  "ok" | "http503" | "offline" | "empty"; `hold` delays matching URLs until released.
  */
-export function createMockFetch({ mode = "ok", hold = null, fixture = FIXTURE } = {}) {
+export function createMockFetch({ mode = "ok", hold = null, fixture = FIXTURE, geo = [] } = {}) {
   const calls = [];
   const held = [];
-  const fetchImpl = (input) => {
-    const url = String(input);
+  const signals = [];
+  // `geo`: behaviour for successive borough-GeoJSON requests, e.g. ["stall", "ok"].
+  //   "ok" | "stall" (never answers unless aborted) | "fail" | { delay: ms }
+  const geoPlan = [...geo];
+  const abortable = (signal, executor) =>
+    new Promise((resolve, reject) => {
+      if (signal) {
+        signals.push(signal);
+        if (signal.aborted) return reject(new DOMException("Aborted", "AbortError"));
+        signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      }
+      executor(resolve, reject);
+    });
+  const fetchImpl = (input, init = {}) => {
+    const url = new URL(String(input), "https://nyc-311-heat-complaints.test/").toString();
     calls.push(url);
+    const signal = init && init.signal;
     const settle = () => {
-      if (mode === "offline" && !url.includes("gthc-hcne")) {
+      if (mode === "offline" && !isGeoUrl(url)) {
         return Promise.reject(new TypeError("Failed to fetch"));
       }
-      if (mode === "http503" && !url.includes("gthc-hcne")) {
+      if (mode === "http503" && !isGeoUrl(url)) {
         return Promise.resolve(response(503, { error: true }));
       }
-      if (mode === "empty" && !url.includes("gthc-hcne")) {
+      if (mode === "empty" && !isGeoUrl(url)) {
         return Promise.resolve(response(200, []));
       }
       return Promise.resolve(answer(url, fixture));
     };
+    if (isGeoUrl(url) && geoPlan.length) {
+      const step = geoPlan.shift();
+      if (step === "stall") return abortable(signal, () => {});
+      if (step === "fail") return Promise.reject(new TypeError("Failed to fetch"));
+      if (step && step.delay) {
+        return abortable(signal, (resolve) => setTimeout(() => resolve(settle()), step.delay));
+      }
+    }
     if (hold && hold(url)) {
-      return new Promise((resolve, reject) => {
+      return abortable(signal, (resolve, reject) => {
         held.push({ url, release: () => settle().then(resolve, reject) });
       });
     }
     return settle();
   };
-  return { fetchImpl, calls, held, setMode: (m) => (mode = m) };
+  return { fetchImpl, calls, held, signals, setMode: (m) => (mode = m) };
 }
 
 /**

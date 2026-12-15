@@ -122,3 +122,27 @@ describe("CI workflow", () => {
     expect(wf).toMatch(/cancel-in-progress:\s*true/);
   });
 });
+
+describe("Locally hosted borough boundaries (data/)", () => {
+  const file = readFileSync(new URL("../../data/borough-boundaries.geojson", import.meta.url));
+  const readme = readFileSync(new URL("../../data/README.md", import.meta.url), "utf8");
+
+  it("is the unmodified official file recorded in data/README.md (SHA-256 and size)", () => {
+    const sha = createHash("sha256").update(file).digest("hex");
+    expect(readme).toContain(sha);
+    expect(readme).toContain(file.length.toLocaleString("en-US"));
+  });
+
+  it("contains exactly the five boroughs with the properties the map uses", () => {
+    const geo = JSON.parse(file.toString("utf8"));
+    expect(geo.type).toBe("FeatureCollection");
+    expect(geo.features.map((f) => f.properties.boroname).sort()).toEqual(["Bronx", "Brooklyn", "Manhattan", "Queens", "Staten Island"]);
+    for (const f of geo.features) expect(["Polygon", "MultiPolygon"]).toContain(f.geometry.type);
+  });
+
+  it("is referenced by the app and attributed in the page footer", () => {
+    const script = readFileSync(new URL("../../script.js", import.meta.url), "utf8");
+    expect(script).toContain('const BOROUGH_GEOJSON_URL = "data/borough-boundaries.geojson";');
+    expect(html("../../")).toContain("Borough boundaries: NYC Department of City Planning, version 26c, via NYC Open Data.");
+  });
+});
