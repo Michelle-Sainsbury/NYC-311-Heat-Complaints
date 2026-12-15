@@ -99,6 +99,7 @@ The data-status panel separates three dates and times:
 - **Publication lag.** Recent days may be missing until NYC Open Data publishes them (see Freshness Indicators).
 - **Visitor's date.** The period ends on the visitor's local date, which can differ from New York's near midnight.
 - **Live service.** If NYC Open Data is slow or unavailable, the page shows an error and no figures until data loads.
+- **Borough map download.** The map outlines (about 1.1 MB compressed) come from NYC Open Data separately from the complaint figures. The figures, filters, table, CSV and share links never wait for the map. If the map hasn't arrived within 20 seconds, the download is cancelled and a message with a **Retry map** button appears; **Refresh Live Data** also retries it.
 
 ## Privacy
 

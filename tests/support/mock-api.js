@@ -67,12 +67,26 @@ export function answer(url, fixture = FIXTURE) {
  * Builds a fetch() replacement. `mode` controls failures:
  *  "ok" | "http503" | "offline" | "empty"; `hold` delays matching URLs until released.
  */
-export function createMockFetch({ mode = "ok", hold = null, fixture = FIXTURE } = {}) {
+export function createMockFetch({ mode = "ok", hold = null, fixture = FIXTURE, geo = [] } = {}) {
   const calls = [];
   const held = [];
-  const fetchImpl = (input) => {
+  const signals = [];
+  // `geo`: behaviour for successive borough-GeoJSON requests, e.g. ["stall", "ok"].
+  //   "ok" | "stall" (never answers unless aborted) | "fail" | { delay: ms }
+  const geoPlan = [...geo];
+  const abortable = (signal, executor) =>
+    new Promise((resolve, reject) => {
+      if (signal) {
+        signals.push(signal);
+        if (signal.aborted) return reject(new DOMException("Aborted", "AbortError"));
+        signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      }
+      executor(resolve, reject);
+    });
+  const fetchImpl = (input, init = {}) => {
     const url = String(input);
     calls.push(url);
+    const signal = init && init.signal;
     const settle = () => {
       if (mode === "offline" && !url.includes("gthc-hcne")) {
         return Promise.reject(new TypeError("Failed to fetch"));
@@ -85,14 +99,22 @@ export function createMockFetch({ mode = "ok", hold = null, fixture = FIXTURE } 
       }
       return Promise.resolve(answer(url, fixture));
     };
+    if (url.includes("gthc-hcne") && geoPlan.length) {
+      const step = geoPlan.shift();
+      if (step === "stall") return abortable(signal, () => {});
+      if (step === "fail") return Promise.reject(new TypeError("Failed to fetch"));
+      if (step && step.delay) {
+        return abortable(signal, (resolve) => setTimeout(() => resolve(settle()), step.delay));
+      }
+    }
     if (hold && hold(url)) {
-      return new Promise((resolve, reject) => {
+      return abortable(signal, (resolve, reject) => {
         held.push({ url, release: () => settle().then(resolve, reject) });
       });
     }
     return settle();
   };
-  return { fetchImpl, calls, held, setMode: (m) => (mode = m) };
+  return { fetchImpl, calls, held, signals, setMode: (m) => (mode = m) };
 }
 
 /**

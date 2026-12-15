@@ -23,6 +23,7 @@ npm run lighthouse               # Lighthouse reports (desktop + mobile) in ligh
 | `unit/deploy.test.js` | `.vercelignore` deploys the page and its files, and nothing from `tests/` or `.github/` (same matcher as the Vercel CLI, `ignore@4.0.6`) |
 | `e2e/app.spec.js` | Real-browser layouts (320–1280 px), 44 px touch targets, focus outline, loading/error/empty/invalid states, SRI enforcement, axe scan, keyboard order, 200% zoom, reduced motion, forced colours, share links and CSV download |
 | `support/checks-release.js` | Share links, CSV export and unused-code checks (with negative controls) |
+| `support/checks-map.js` | Map reliability: stalled, timed-out, failed, retried, slow and overlapping map downloads; negative controls against production `3c30962` (`fixtures/production-3c30962/`) |
 | `scripts/lighthouse.mjs` | Lighthouse in CI; reports uploaded as a workflow artifact |
 | `scripts/og-image.html` | Source used to render `og-image.png` (1200×630) |
 

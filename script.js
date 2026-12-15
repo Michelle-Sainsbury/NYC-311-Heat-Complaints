@@ -82,6 +82,14 @@ const boroughTableCaption = document.getElementById("borough-table-caption");
 const zipTableBody = document.querySelector("#zip-data-table tbody");
 const zipTableCaption = document.getElementById("zip-table-caption");
 
+// The borough map is optional: if its download stalls, the page gives up after this long,
+// shows a fallback with a Retry button, and everything else keeps working.
+// NYC311_CONFIG.mapTimeoutMs exists only so automated tests can use a short timeout.
+const MAP_TIMEOUT_MS =
+  Number(window.NYC311_CONFIG && window.NYC311_CONFIG.mapTimeoutMs) > 0 ?
+    Number(window.NYC311_CONFIG.mapTimeoutMs) :
+    20000;
+
 let complaintsChart = null;
 let boroughGeoPromise = null;
 let latestRequestId = 0;
@@ -362,13 +370,37 @@ function validateZip(zip) {
   return "Enter a 5-digit ZIP code using numbers only (for example, 10458).";
 }
 
-/** GeoJSON is downloaded once per page view and shared by every load (audit P2-7). */
+class MapTimeoutError extends Error {}
+
+/**
+ * Downloads the borough outlines once and shares the download between overlapping loads
+ * (audit P2-7). The download is abandoned (aborted) after MAP_TIMEOUT_MS, and a failed or
+ * timed-out download is forgotten so that Retry map or Refresh Live Data starts a new one.
+ */
 function getBoroughGeoData() {
   if (!boroughGeoPromise) {
-    boroughGeoPromise = d3.json(BOROUGH_GEOJSON_URL).catch((error) => {
-      boroughGeoPromise = null;
-      throw error;
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    let timer;
+
+    const timeout = new Promise((resolve, reject) => {
+      timer = setTimeout(() => {
+        if (controller) controller.abort();
+        reject(new MapTimeoutError(`Borough map did not load within ${MAP_TIMEOUT_MS} ms`));
+      }, MAP_TIMEOUT_MS);
     });
+
+    const download = fetch(BOROUGH_GEOJSON_URL, controller ? { signal: controller.signal } : {})
+      .then((response) => {
+        if (!response.ok) throw new ApiError(response.status);
+        return response.json();
+      });
+
+    boroughGeoPromise = Promise.race([download, timeout])
+      .finally(() => clearTimeout(timer))
+      .catch((error) => {
+        boroughGeoPromise = null;
+        throw error;
+      });
   }
 
   return boroughGeoPromise;
@@ -381,8 +413,9 @@ function getBoroughGeoData() {
 function setBusy(isBusy) {
   // The status card holds the live region, so it is never aria-busy (that would
   // silence announcements); only the regions whose figures are being replaced are.
+  // The map card stays busy while its own (optional) download is still pending.
   statusCard.dataset.loading = String(isBusy);
-  mapCard.setAttribute("aria-busy", String(isBusy));
+  mapCard.setAttribute("aria-busy", String(isBusy || mapPending));
   chartCard.setAttribute("aria-busy", String(isBusy));
   applyFiltersButton.disabled = isBusy;
   refreshButton.disabled = isBusy;
@@ -445,6 +478,8 @@ function clearResults(message) {
   chartMessage.textContent = message;
   chartMessage.hidden = false;
   populationNote.hidden = true;
+  mapPending = false;
+  mapCard.setAttribute("aria-busy", "false");
   fillTable(boroughTableBody, []);
   fillTable(zipTableBody, []);
 }
@@ -618,6 +653,82 @@ async function renderBoroughMap(chartData, geoDataPromise, selectedComplaintLabe
   }
 }
 
+/* ------------------------------------------------------------------
+   Borough map loading, independent of the complaint data (incident 2026-12-15)
+   ------------------------------------------------------------------ */
+
+let mapPending = false;
+let mapToken = 0;
+let lastMapRequest = null;
+
+/** Shows a note in the map area; with `retry`, adds a Retry map button. */
+function showMapNote(message, retry = false) {
+  mapContainer.innerHTML = "";
+  const note = document.createElement("p");
+  note.className = "map-message";
+  note.textContent = message;
+  mapContainer.append(note);
+
+  if (retry) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.id = "retry-map";
+    button.className = "secondary-button";
+    button.textContent = "Retry map";
+    button.addEventListener("click", retryMap);
+    mapContainer.append(button);
+  }
+}
+
+/**
+ * Loads and draws the map for a completed data load without holding up anything else.
+ * Results that arrive after a newer load or retry has started are ignored.
+ */
+async function loadBoroughMap(requestId, chartData, selectedComplaintLabel, geoAttempt = null) {
+  const token = ++mapToken;
+  lastMapRequest = { requestId, chartData, selectedComplaintLabel };
+  mapPending = true;
+  mapCard.setAttribute("aria-busy", "true");
+
+  if (!mapContainer.querySelector("svg")) {
+    showMapNote("Loading the map…");
+  }
+
+  let boroughGeoData;
+  try {
+    // One download attempt per data load (started alongside the data); Retry map starts another.
+    boroughGeoData = await (geoAttempt || getBoroughGeoData());
+  } catch (error) {
+    if (token !== mapToken || requestId !== latestRequestId) return;
+    console.error("Borough map could not be loaded:", error);
+    mapPending = false;
+    mapCard.setAttribute("aria-busy", "false");
+    showMapNote(
+      error instanceof MapTimeoutError ?
+        "The borough map is taking too long to load. The borough totals are listed in the table below." :
+        "The NYC borough map could not be loaded right now. The borough totals are listed in the table below.",
+      true
+    );
+    statusMessage.textContent =
+      "Live data loaded. The borough map could not be loaded; the totals are in the table below the map.";
+    return;
+  }
+
+  if (token !== mapToken || requestId !== latestRequestId) return;
+  mapPending = false;
+  mapCard.setAttribute("aria-busy", "false");
+  await renderBoroughMap(chartData, Promise.resolve(boroughGeoData), selectedComplaintLabel);
+}
+
+function retryMap() {
+  if (!lastMapRequest || lastMapRequest.requestId !== latestRequestId) return;
+  statusMessage.textContent = "Retrying the borough map…";
+  loadBoroughMap(lastMapRequest.requestId, lastMapRequest.chartData, lastMapRequest.selectedComplaintLabel)
+    .then(() => {
+      if (mapContainer.querySelector("svg")) statusMessage.textContent = "Borough map loaded.";
+    });
+}
+
 function renderBoroughTable(chartData, selectedComplaintLabel) {
   boroughTableCaption.textContent =
     `${selectedComplaintLabel[0].toUpperCase()}${selectedComplaintLabel.slice(1)} complaints by borough, ${REPORTING_PERIOD_TEXT}`;
@@ -678,9 +789,11 @@ async function loadComplaintData() {
     mapCard.style.display = "";
   }
 
-  // Start the map outline download alongside the data request (audit P2-7).
-  const geoDataPromise = selectedZipForLoad ? null : getBoroughGeoData();
-  if (geoDataPromise) geoDataPromise.catch(() => {});
+  // Start the map outline download alongside the data request (audit P2-7). The data
+  // never waits for it: the map is drawn separately once both are available.
+  mapPending = false;
+  const geoAttempt = selectedZipForLoad ? null : getBoroughGeoData();
+  if (geoAttempt) geoAttempt.catch(() => {});
 
   try {
     const [apiData, latestRows, breakdownRows] = await Promise.all([
@@ -808,14 +921,8 @@ async function loadComplaintData() {
         `${formatNumber(outsideBoroughs)} ${outsideBoroughs === 1 ? "complaint" : "complaints"} with the borough recorded as ` +
         "\u201cUnspecified\u201d " + `${outsideBoroughs === 1 ? "is" : "are"} not included in the borough totals. ` +
         `${outsideBoroughs === 1 ? "It is" : "They are"} counted in ZIP code results when a ZIP code is recorded.`;
-      const mapRendered = await renderBoroughMap(chartData, geoDataPromise, selectedComplaintLabel);
-      if (requestId !== latestRequestId) return;
-
-      if (!mapRendered) {
-        statusMessage.textContent =
-          "Live data loaded, but the borough map could not be drawn. The totals are in the table below the map.";
-        return;
-      }
+      // Not awaited: a slow or stalled map must not hold up the status, filters or exports.
+      loadBoroughMap(requestId, chartData, selectedComplaintLabel, geoAttempt);
     }
 
     statusMessage.textContent = "Live data loaded successfully." + (linkNotice ? ` ${linkNotice}` : "");
